@@ -1,7 +1,6 @@
 // The screens of the way in (app/index.tsx shows the one the connection's gate is at), the tabs once signed in (app/(tabs)/: Home with
 // bedtime, Apps, Devices, Activity, My box) with the timer sheet (app/timer.tsx) and the live picture's detail sheet (app/live-detail.tsx),
-// the settings (app/settings.tsx), and the guided setup (app/setup/: the list, the router guide, the guide for one device) with adding a
-// child's device (app/add-device.tsx).
+// and the guided setup (app/setup/: the list, the router guide, the guide for one device) with adding a child's device (app/add-device.tsx).
 export { Checking, Starting } from './common';
 export { Activity } from './Activity';
 export { AddDevice } from './AddDevice';

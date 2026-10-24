@@ -74,7 +74,6 @@ export const appEn = {
   // ---- signed in
   homeSignedIn: 'Signed in to {name}.',
   appUpdateNeeded: 'Please update the app. This box runs a newer Sinko than this app knows, so the app shows what is set but does not change timers, bedtime or the box’s settings until it is updated.',
-  settingsTitle: 'Settings',
   language: 'Language',
   langEnglish: 'English',
   langArabic: 'العربية',
@@ -159,7 +158,6 @@ export const appEn = {
   tabApps: 'Apps',
   tabDevices: 'Devices',
   tabActivity: 'Activity',
-  boxLater: 'Updates, restarts, backups and the rest of My box come here in a later version of the app. Until then they are on the box’s page.',
   svcBlockHint: 'Blocks it on children’s devices',
   svcAllowHint: 'Allows it again',
   heroClockLabel: 'Time left: {t}',
@@ -174,6 +172,17 @@ export const appEn = {
   bedBoxClock: 'These times are on the box’s clock ({z}), and this phone is set to another time zone. On the box it is {t} now.',
   bedBoxUtc: 'The box is set to universal time (UTC), not to your local time, and these times follow its clock. On the box it is {t} now.',
   bedUnsaved: 'Not saved yet.',
+
+  // ---- My box (the page's My box sheet, as a tab): what the page says of the page itself, and what the app adds
+  myBoxUpdated: 'Your box is updated to Sinko {v}.',
+  myBoxBackupHow: 'The phone’s share menu opens with the file: choose where to keep it on this phone, for example in Files.',
+  myBoxBackupDone: 'Backup made. Keep the file private.',
+  myBoxAppVersion: 'Sinko app {v}',
+  myBoxLicences: 'Licences',
+  myBoxLicSinko: 'Sinko: GPL-3.0-or-later',
+  myBoxLicPihole: 'Pi-hole: EUPL-1.2',
+  myBoxLicFont: 'IBM Plex Sans Arabic, the font: SIL Open Font License 1.1',
+  myBoxAdvancedNote: 'Pi-hole’s own page on the box, for whoever set it up. It takes the same password. A change there can stop the rules from working.',
 
   // ---- the live picture (the page's live card, as the Activity tab and a card on Home)
   liveCardHint: 'Opens Activity',

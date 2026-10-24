@@ -68,6 +68,8 @@ export interface CallOptions {
   text?: boolean;
   /** The answer is a file: resolves { blob }. */
   blob?: boolean;
+  /** The answer is a file: resolves { bytes } (a Uint8Array; Expo's fetch makes a Blob only through the native blob store). */
+  bytes?: boolean;
   /** Give up after this long (ms). Default 10 s; 0 or null waits as long as it takes (the rebuild of the block lists). */
   timeoutMs?: number | null;
 }
@@ -111,7 +113,7 @@ export function createClient(config: ClientConfig): Client {
 
   async function call<T = unknown>(method: string, path: string, options?: CallOptions): Promise<T> {
     const opts = options || {};
-    const headers: Record<string, string> = { Accept: opts.blob ? 'application/zip, */*' : 'application/json' };
+    const headers: Record<string, string> = { Accept: opts.blob || opts.bytes ? 'application/zip, */*' : 'application/json' };
     let payload: BodyInit | undefined;
     if (opts.form) payload = opts.form;
     else if (opts.body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(opts.body); }
@@ -139,13 +141,17 @@ export function createClient(config: ClientConfig): Client {
         if (opts.blob && r.ok) {
           try { const blob = await r.blob(); answered(r.status); return { blob } as T; } catch { answered(0); throw new ApiError(0, t('noConnection')); }
         }
+        if (opts.bytes && r.ok) {
+          try { const bytes = new Uint8Array(await r.arrayBuffer()); answered(r.status); return { bytes } as T; } catch { answered(0); throw new ApiError(0, t('noConnection')); }
+        }
         let txt: string;
         try { txt = await r.text(); } catch { answered(0); throw new ApiError(0, t('noConnection')); }     // the answer was cut off (FTL restarting)
         answered(r.status);
         let j: unknown = {};
         try { j = txt ? JSON.parse(txt) : {}; } catch { j = {}; }
         if (r.status === 401) {
-          if (!opts.quiet401) {
+          // A request that went without a session ends none (one still on its way after a sign-out, say), and does not sign in again.
+          if (!opts.quiet401 && useSid) {
             if (ownSession && !renewed && config.renewSession && await config.renewSession(useSid).catch(() => false)) return send(true);
             if (config.onSessionEnded) config.onSessionEnded(useSid);
           }

@@ -57,7 +57,9 @@ await new Promise<void>((resolveReady, reject) => {
   mock.once('exit', (code) => { clearTimeout(timer); reject(new Error('the mock Pi-hole stopped (exit ' + code + ')')); });
 }).catch((e: Error) => { console.error(e.message); mock.kill(); process.exit(1); });
 
-const proxy = await startProxy({ upstreamPort: mockPort, port, host, open, latest });
+// A port that is taken (another mock box) must not leave the mock Pi-hole running on its own.
+const proxy = await startProxy({ upstreamPort: mockPort, port, host, open, latest })
+  .catch((e: Error) => { console.error(e.message); mock.kill(); process.exit(1); });
 const shown = host === '0.0.0.0' ? '127.0.0.1' : host;
 console.log(`Sinko mock box on http://${shown}:${proxy.port}  (${open ? 'no password set' : 'password: test'})`);
 console.log(`  iOS Simulator:     http://127.0.0.1:${proxy.port}`);

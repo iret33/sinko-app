@@ -15,8 +15,10 @@ import { createControls, type Controls } from './controls';
 import { createDeviceCheck, type DeviceCheck } from './deviceCheck';
 import { createDiscovery } from './discovery';
 import { createLanguage } from './language';
+import { phoneFiles } from './files';
 import { createLive, type Live } from './live';
 import type { BoxSession } from './model';
+import { createMyBox, type MyBox } from './myBox';
 import { bonjour, localNetworkAccess, MOCK_HOST, network } from './native';
 import { createSessions } from './session';
 import { createSetup, type Setup } from './setup';
@@ -86,6 +88,23 @@ export function currentLive(): Live | null {
   let l = lives.get(session);
   if (!l) { l = createLive({ session, client, appState: AppState }); lives.set(session, l); }
   return l;
+}
+
+const myBoxes = new WeakMap<BoxSession, MyBox>();
+// A session that ended anywhere (signed out, or a 401 on another tab) resets My box, as app.js endSession resets the page's sheet.
+connection.gate.subscribe(() => {
+  const session = connection.current.get().session;
+  const b = session ? myBoxes.get(session) : undefined;
+  if (b && connection.gate.get().phase !== 'ready') b.reset();
+});
+/** My box of the selected box (one per box session, so what it waits for outlives a switch of tabs); null when none is selected. */
+export function currentMyBox(): MyBox | null {
+  const { session, client } = connection.current.get();
+  const watch = currentWatch();
+  if (!session || !client || !watch) return null;
+  let b = myBoxes.get(session);
+  if (!b) { b = createMyBox({ session, client, watch, account: connection, files: phoneFiles, appState: AppState }); myBoxes.set(session, b); }
+  return b;
 }
 
 /** A "Check this device" for the selected box. */

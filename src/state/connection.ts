@@ -75,6 +75,17 @@ export interface Connection {
   address(): Promise<string>;
   /** The parent chose this box's password in this app a moment ago (the guided setup opens once, then): true once, then false. */
   takeFreshClaim(boxId: string): boolean;
+  /**
+   * While My box is in front it decides what a lost session means (Sinko web/pb-box.js sessionLost, line 1167): a request whose session
+   * could not be renewed calls `handler` instead of ending the session. null gives the decision back.
+   */
+  onSessionLost(handler: (() => void) | null): void;
+  /**
+   * My box changes the parent password (pb-box.js onPassword, line 1444, once the current one is proved): `patch` sends the new one. Pi-hole
+   * ends every session when the password changes, so meanwhile no request signs in again by itself or ends the session. When it worked, the
+   * kept password (Keep me signed in) becomes the new one and the session ends with loginPwChanged; a 401 of `patch` itself ends the session.
+   */
+  changePassword(password: string, patch: () => Promise<unknown>): Promise<void>;
 }
 
 export interface ConnectionDeps {
@@ -107,6 +118,8 @@ export function createConnection(deps: ConnectionDeps): Connection {
   let endNote = '';                   // the note for the sign-in screen, set by what ended the session
   let retryTimer: unknown = null;
   let freshClaim = '';                // the box whose password was chosen in this app, until the guided setup has opened for it
+  let lostHandler: (() => void) | null = null;
+  let changingPassword = false;       // My box is changing the password: Pi-hole is about to end every session
 
   function need(): { box: Box; client: Client } {
     const c = current.get();
@@ -127,7 +140,10 @@ export function createConnection(deps: ConnectionDeps): Connection {
       sid: () => sessions.sid(box.id),
       renewSession,
       // A 401 for a session that is not the current one any more (signed out, or signed in again since) ends nothing.
-      onSessionEnded: (failedSid) => { if (sessions.sid(box.id) === failedSid) void endSession(); },
+      onSessionEnded: (failedSid) => {
+        if (changingPassword || sessions.sid(box.id) !== failedSid) return;
+        if (lostHandler) lostHandler(); else void endSession();
+      },
       onAnswer: (status) => { if (status === 0) lastSilentAt = now(); },
       hosts,
       fetch: deps.fetch,
@@ -170,7 +186,7 @@ export function createConnection(deps: ConnectionDeps): Connection {
     const sid = sessions.sid(box.id);
     if (sid && sid !== failedSid) return Promise.resolve(true);         // another request has signed in again already
     if (renewing) return renewing;
-    if (silentBlocked || totp || !sessions.kept.get()[box.id]) return Promise.resolve(false);
+    if (silentBlocked || changingPassword || totp || !sessions.kept.get()[box.id]) return Promise.resolve(false);
     renewing = (async () => {
       const password = await sessions.password(box.id);
       if (!password) return false;
@@ -363,6 +379,24 @@ export function createConnection(deps: ConnectionDeps): Connection {
       if (!freshClaim || freshClaim !== boxId) return false;
       freshClaim = '';
       return true;
+    },
+    onSessionLost(handler) { lostHandler = handler; },
+    async changePassword(password, patch) {
+      const { box } = need();
+      changingPassword = true;
+      try {
+        try {
+          await patch();
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 401) await endSession();        // this phone's own session had ended already
+          throw e;
+        }
+        silentBlocked = true;                       // every session is gone: nothing signs in again with the old password
+        if (sessions.kept.get()[box.id]) await sessions.keep(box.id, password);
+        await endSession(t('loginPwChanged'));
+      } finally {
+        changingPassword = false;
+      }
     },
   };
 }

@@ -47,6 +47,7 @@ A dev menu with buttons for all of this is at `http://127.0.0.1:8080/__dev__/`.
 - One HTTP/1.0 answer per connection. Streamed answers (`POST /api/action/gravity`) are read whole by the proxy and passed on at once,
   and the mock's rebuild takes no time.
 - No ETag or `304` on files, no Content-Security-Policy header (the mock has them only behind switches that have no HTTP endpoint).
+- No Pi-hole web interface: `/admin/` (which My box's Advanced opens in the in-app browser) answers `404`.
 - The skewed clock moves only the `Date` header, box.json, the scheduler and what the dev endpoints write (`devices/touch`, `queries/add`): the
   mock's own `lastQuery` times, its own query log, `/api/history` and the uptime stay on this computer's clock.
 

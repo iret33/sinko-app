@@ -444,7 +444,10 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
       else res.destroy();
     });
   });
-  await new Promise<void>((resolve) => server.listen(options.port, options.host, resolve));
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', (e) => { scheduler.stop(); reject(e); });
+    server.listen(options.port, options.host, resolve);
+  });
   const port = (server.address() as AddressInfo).port;
   return {
     port, url: `http://${options.host}:${port}`, settings, scheduler,

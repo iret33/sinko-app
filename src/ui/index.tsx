@@ -1,6 +1,6 @@
 // The design system. Every screen is built from these, so colours, the font and spacing come from one place (theme.ts), every control is
 // at least 44 pt, and each says what it is to VoiceOver and TalkBack (its role, its name, and whether it is on, chosen, busy or disabled).
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, I18nManager, Platform, Pressable, RefreshControl, ScrollView, Switch, Text as RNText, TextInput, View,
   type TextInputProps, type TextStyle, type ViewStyle,
@@ -15,6 +15,7 @@ export * from './theme';
 export * from './icons';
 export * from './haptics';
 export * from './motion';
+export * from './progress';
 
 /** How far from the bottom a toast sits: above a tab bar that floats over the content (iOS), else a little above the edge. */
 const ToastBottom = createContext<number>(space.xl);
@@ -356,16 +357,20 @@ export function Choice({ title, lines, badge, onPress, testID }: { title: string
   );
 }
 
-export function Field({ label, ltr, ...props }: TextInputProps & { label: string; ltr?: boolean }) {
+/** What a Field's inputRef holds: the native text input (its focus()). */
+export type FieldInput = ComponentRef<typeof TextInput>;
+/** A text field with its label above it, and a note under it. `inputRef` reaches the input (to give it the focus). */
+export function Field({ label, ltr, note, inputRef, ...props }: TextInputProps & { label: string; ltr?: boolean; note?: string; inputRef?: Ref<FieldInput> }) {
   const { c } = useTheme();
   return (
     <View style={{ gap: space.xs }}>
       <Text variant="small">{label}</Text>
-      <TextInput placeholderTextColor={c.ink2} autoCapitalize="none" autoCorrect={false} accessibilityLabel={label} {...props}
+      <TextInput ref={inputRef} placeholderTextColor={c.ink2} autoCapitalize="none" autoCorrect={false} accessibilityLabel={label} {...props}
         style={{ borderColor: c.line, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: space.md, paddingVertical: space.sm + 2,
           minHeight: 46, fontSize: type.body, color: c.ink, backgroundColor: c.surface, ...font(400),
           // Text starts on the right in Arabic (iOS would put it on the left); an address reads left to right in both.
           ...(ltr ? { direction: 'ltr', writingDirection: 'ltr' } : { textAlign: I18nManager.isRTL ? 'right' : 'left' }) }} />
+      {note ? <Text variant="small">{note}</Text> : null}
     </View>
   );
 }

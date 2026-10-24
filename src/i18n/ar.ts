@@ -65,7 +65,6 @@ export const appAr: Record<AppKey, string> = {
 
   homeSignedIn: 'تم تسجيل الدخول إلى {name}.',
   appUpdateNeeded: 'يُرجى تحديث التطبيق. يعمل هذا الصندوق بإصدار من سينكو أحدث مما يعرفه التطبيق، لذا يعرض التطبيق ما هو مضبوط لكنه لا يغيّر المؤقتات ولا وقت النوم ولا إعدادات الصندوق حتى يُحدَّث.',
-  settingsTitle: 'الإعدادات',
   language: 'اللغة',
   langEnglish: 'English',
   langArabic: 'العربية',
@@ -146,7 +145,6 @@ export const appAr: Record<AppKey, string> = {
   tabApps: 'التطبيقات',
   tabDevices: 'الأجهزة',
   tabActivity: 'النشاط',
-  boxLater: 'التحديثات وإعادة التشغيل والنسخ الاحتياطية وبقية «صندوقي» تظهر هنا في إصدار قادم من التطبيق. وإلى ذلك الحين تجدها في صفحة الصندوق.',
   svcBlockHint: 'يحظره على أجهزة الأطفال',
   svcAllowHint: 'يسمح به من جديد',
   heroClockLabel: 'الوقت المتبقي: {t}',
@@ -161,6 +159,16 @@ export const appAr: Record<AppKey, string> = {
   bedBoxClock: 'هذه الأوقات بحسب ساعة الصندوق ({z})، وهاتفك مضبوط على منطقة زمنية أخرى. الساعة على الصندوق الآن {t}.',
   bedBoxUtc: 'الصندوق مضبوط على التوقيت العالمي (UTC) وليس على وقتك المحلي، وهذه الأوقات تتبع ساعته. الساعة على الصندوق الآن {t}.',
   bedUnsaved: 'لم يُحفظ بعد.',
+
+  myBoxUpdated: 'تم تحديث صندوقك إلى سينكو {v}.',
+  myBoxBackupHow: 'تُفتح قائمة المشاركة في الهاتف ومعها الملف: اختر أين تحتفظ به على هذا الهاتف، مثلًا في تطبيق «الملفات».',
+  myBoxBackupDone: 'تم إنشاء النسخة الاحتياطية. احتفظ بالملف لنفسك.',
+  myBoxAppVersion: 'تطبيق سينكو {v}',
+  myBoxLicences: 'التراخيص',
+  myBoxLicSinko: 'سينكو: GPL-3.0-or-later',
+  myBoxLicPihole: 'Pi-hole: EUPL-1.2',
+  myBoxLicFont: 'الخط IBM Plex Sans Arabic: رخصة SIL Open Font License 1.1',
+  myBoxAdvancedNote: 'صفحة Pi-hole نفسها على الصندوق، لمن أعدّه. تُفتح بكلمة المرور نفسها. وقد يؤدي تغيير فيها إلى توقف القواعد عن العمل.',
 
   liveCardHint: 'يفتح النشاط',
   liveWhyHint: 'يعرض ما يعنيه هذا',

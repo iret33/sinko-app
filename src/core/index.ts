@@ -11,4 +11,5 @@ export * from './setup';
 export * from './devices';
 export * from './controls';
 export * from './sweep';
+export * from './flows';
 export * from './picture';

@@ -3,7 +3,7 @@
 A free app for parents that controls a [Sinko](https://github.com/iret33/sinko) box: the parental-controls page and scheduler on top
 of Pi-hole v6. This repository holds the app; Sinko itself is the source of truth for how a box behaves.
 
-So far it has the way in, the guided setup, the main controls and the groundwork. The way in goes from "the app is opened for the first
+So far it has the way in, the guided setup, the main controls, the live picture, My box and the groundwork. The way in goes from "the app is opened for the first
 time" to "signed in": it finds the box on the home Wi-Fi (Bonjour, `sinko.local`, a scan of the Wi-Fi, or an address typed by hand), lets
 the parent choose the password of a new box or sign in, keeps the session (and, when asked, the password) on the phone, and speaks English
 and Arabic. The guided setup opens right after the password is chosen and stays on Home as the page's checklist until it is done: telling
@@ -20,8 +20,13 @@ internet off, the rules set, everything paused, the rules working), a board wher
 for a no, back from the box's memory, out to the internet and back for a yes; still with Reduce Motion), Checked, Stopped and Share stopped
 for the whole home over 24 hours, each child's device with its state and why, what just happened (never a domain name), the privacy notes
 when the box hides names or queries, and the detail sheet (busy hours, the apps stopped most, how it works). It is polled only while
-Activity or Home is in front. **My box** comes with the next part (it has the box, what it learned, Setup help, the settings and Sign out
-until then). Every control does on the box exactly what the page does
+Activity or Home is in front. **My box**: the page's My box sheet, card by card. Updates (Update now, Check again, the automatic
+updates at night, every phase from "starting" to "updated" or "did not work", with the page's waits: "could not reach the internet" at
+20 s, a late start at 90 s, a request nobody takes withdrawn after 6 minutes, "may have stopped" after 15), how the box is doing (read
+every 15 s), what it learned, its addresses with Copy, the parent password (two-factor included), backup through the share sheet and
+restore from a file (with the page's safety copy), restart and shut down (each asked first, with the red button), the counter, and
+About; then the language, Keep me signed in, Setup help, Pi-hole's own page (Advanced), another box and Sign out. It reads the box only
+while it is in front. Every control does on the box exactly what the page does
 (`test/state/controls.test.ts`); unlike the page, the app never drops a tap while another action runs, and its bedtime form shows another
 phone's change after a save.
 
@@ -100,7 +105,10 @@ npm test
   (`signin.test.ts`: claim, sign in and out, two-factor, the 429s, Keep me signed in across a restart), finding the box, the language, the
   guided setup (`setup.test.ts`: every step of the list against the box, setup.done written once, adding a device, "Check this device" on a box
   whose clock is not the phone's), the check's timing on its own (`deviceCheck.test.ts`), every control of the main screens against the box
-  (`controls.test.ts`: the exact writes the page sends, the box ending a timer and starting bedtime) and the 30-second refresh (`refresh.test.ts`).
+  (`controls.test.ts`: the exact writes the page sends, the box ending a timer and starting bedtime), the 30-second refresh (`refresh.test.ts`),
+  and My box: against a fake box (`myBox.test.ts`: what a restore sends and says, every two-factor answer to the password check, when
+  the box is read) and against the development box (`myBoxBox.test.ts`: Update now to the end, a check while offline, a restart, backups).
+- `test/core/flows.test.ts`: what My box waits for, every way an update, a check, a restart and a shut-down can go, on a fake clock.
 - `test/i18n.test.ts`: both languages have the same words, every word a screen asks for exists, and the Local Network prompt.
 - `test/content.test.ts`: the router guides are bundled and up to date, and one is shown only once it is filled in.
 
@@ -142,14 +150,14 @@ npm run build-guides
 
 | Folder | What |
 |---|---|
-| `app/` | Routes (expo-router): `index.tsx` shows the screen of the way in that the connection is at; `(tabs)/` the five tabs once signed in (`home/` with `bedtime`, `apps/`, `devices/`, `activity/`, `box/`), `timer.tsx` the timer sheet, `settings.tsx` the settings, `setup/` the guided setup (the list, `router`, `by-hand`), `add-device.tsx` adding a child's device. |
+| `app/` | Routes (expo-router): `index.tsx` shows the screen of the way in that the connection is at; `(tabs)/` the five tabs once signed in (`home/` with `bedtime`, `apps/`, `devices/`, `activity/`, `box/`), `timer.tsx` the timer sheet, `live-detail.tsx` the live picture's detail sheet, `setup/` the guided setup (the list, `router`, `by-hand`), `add-device.tsx` adding a child's device. |
 | `src/core` | Sinko's logic, ported from `web/pb-core.js`, `web/pb-box.js` and `web/app.js`. No React. Each function names its original. |
 | `src/api` | `call(method, path, options)`, the box's clock, `ApiError`, and the host rule (`hosts.ts`): only private IPv4 addresses. |
-| `src/state` | The model of a box (`load`, `run`, `putGroup`, `putClient`, `flushDns`, `writeState`), the list of boxes, the sessions, the way in (`connection.ts`, `auth.ts`), finding the box (`discovery.ts`, `native.ts`), what a box's version allows (`compat.ts`), the language (`language.ts`), the guided setup (`setup.ts`), "Check this device" (`deviceCheck.ts`), the main screens' actions (`controls.ts`), the 30-second refresh (`refresh.ts`) and what each load is watched for (`watch.ts`: the scheduler silent, requests nobody picks up). |
+| `src/state` | The model of a box (`load`, `run`, `putGroup`, `putClient`, `flushDns`, `writeState`), the list of boxes, the sessions, the way in (`connection.ts`, `auth.ts`), finding the box (`discovery.ts`, `native.ts`), what a box's version allows (`compat.ts`), the language (`language.ts`), the guided setup (`setup.ts`), "Check this device" (`deviceCheck.ts`), the main screens' actions (`controls.ts`), the 30-second refresh (`refresh.ts`), what each load is watched for (`watch.ts`: the scheduler silent, requests nobody picks up), the live picture (`live.ts`) and My box (`myBox.ts`, with the phone's side of backups in `files.ts`). |
 | `src/content` | The router guides (`routers/`, bundled into `routers/guides.ts` by `npm run build-guides`) and how they are read (`guide.ts`). |
-| `src/i18n` | The strings (`en.ts`, `ar.ts`: the page's, then the app's own) and `t()`, the times, lists and day names in words (`format.ts`), and the Intl parts Hermes lacks (`intl.ts`: RelativeTimeFormat and ListFormat, English and Arabic). |
+| `src/i18n` | The strings (`en.ts`, `ar.ts`: the page's, then the app's own) and `t()`, the times, lists and day names in words (`format.ts`), and the Intl parts Hermes lacks (`intl.ts`: RelativeTimeFormat, ListFormat and NumberFormat's units, English and Arabic). |
 | `src/ui` | Design tokens (Sinko's colours, light and dark, radii, the font), the components, the icons (SF Symbols on iOS, Material Symbols on Android) and the haptics. |
-| `src/screens` | The screens: find the box, the box does not answer, setup not finished, choose the password, sign in, signed in, settings, the guided setup, the router guide, Sinko on one device, adding a child's device. |
+| `src/screens` | The screens: find the box, the box does not answer, setup not finished, choose the password, sign in, the five tabs (My box's cards are in `myBoxParts.tsx`), the guided setup, the router guide, Sinko on one device, adding a child's device. |
 | `assets/fonts` | IBM Plex Sans Arabic 400, 600 and 700, the page's font, as TrueType from IBM's release (`@ibm/plex-sans-arabic@1.1.0`), with its licence (`OFL.txt`, SIL Open Font License 1.1). Built into the app by expo-font (`app.json`). |
 | `modules/sinko-net` | The app's own native module (Expo Modules API): the IPv4 addresses a name resolves to, for the host rule. |
 | `locales/` | The Local Network prompt in English and Arabic (iOS). |

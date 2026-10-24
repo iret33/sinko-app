@@ -1,67 +1,150 @@
-// The My box tab, until the page's My box sheet (Sinko web/pb-box.js) comes to the app: the box (name, address, version), what it learned
-// (the list of pb-box.js's learning card, read only; the Apps tab's "See them" leads here), Setup help, the settings and signing out, and in
-// a development build the shared state as parseState reads it.
-import { router, useLocalSearchParams } from 'expo-router';
+// The My box tab: Sinko web/pb-box.js's sheet, its cards in the order of build() (src/screens/myBoxParts.tsx), followed by what the page has
+// elsewhere and the app keeps here: the language, Keep me signed in, Setup help, Pi-hole's own page (Advanced), another box and Sign out,
+// and in a development build the shared state as parseState reads it. My box reads the box only while this tab is in front (its focus) and
+// the app is not in the background. Apps' "See them" opens it with the learning card first.
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { getLang, t } from '../i18n';
+import { baseUrlFor } from '../api';
+import { getLang, t, type Lang } from '../i18n';
 import { ltr } from '../i18n/format';
-import { connection } from '../state/app';
+import { connection, currentMyBox, hosts, language, sessions } from '../state/app';
+import { PROBLEM_TEXT } from '../state/auth';
 import { boxFeatures } from '../state/compat';
-import type { Model } from '../state/model';
-import { Button, Card, Row, Screen, Text, space } from '../ui';
+import { useLang, useStore } from '../state/hooks';
+import type { MyBoxView } from '../state/myBox';
+import { createStore } from '../state/store';
+import { Button, Card, Field, Notice, Row, Screen, SwitchRow, Text, space } from '../ui';
 import { useBox } from './boxParts';
+import {
+  AboutCard, AddressesCard, BackupCard, CounterCard, HealthCard, LearnCard, PasswordCard, PowerCard, UpdatesCard, openInApp,
+} from './myBoxParts';
 import { SessionToast } from './setupParts';
 
-/** The list of pb-box.js's learning card ("Learned so far"): each address the box learned, with its app and the day. */
-function LearnedCard({ m }: { m: Model }) {
-  const names: Record<string, string> = {};
-  m.services.forEach((s) => { names[s.meta.id] = getLang() === 'ar' ? s.meta.ar : s.meta.name; });
-  const rules = m.learned.filter((r) => !r.back);
+const EMPTY = createStore<MyBoxView | null>(null);
+
+/** The language: the phone's by default (the page's language switch). Choosing another starts the app again in it. */
+function LanguageCard() {
+  useLang();
+  const pick = (l: Lang) => { if (l !== getLang()) void language.choose(l); };
   return (
-    <Card title={t('boxLearnTitle')} testID="learned-card">
-      <Text variant="small" role="header">{t('boxLearnListTitle')}</Text>
-      {rules.length ? rules.map((r) => (
-        <View key={r.regex} style={{ gap: 2 }}>
-          <Text>{ltr(r.zone)}</Text>
-          <Text variant="small">{[names[r.app] || r.app, ltr(r.day)].join('  ')}</Text>
-        </View>
-      )) : <Text variant="small">{t('boxLearnNone')}</Text>}
+    <Card title={t('language')}>
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        {(['en', 'ar'] as const).map((l) => (
+          <View key={l} style={{ flex: 1 }}>
+            <Button label={l === 'en' ? t('langEnglish') : t('langArabic')} kind={getLang() === l ? 'primary' : 'plain'} onPress={() => pick(l)}
+              testID={'lang-' + l} />
+          </View>
+        ))}
+      </View>
+      <Text variant="small">{t('langRestart')}</Text>
     </Card>
   );
 }
 
+/** "Keep me signed in": switched on with the password typed once more (it is proved by signing in), off at once. */
+function SignInCard({ boxId }: { boxId: string }) {
+  const kept = useStore(sessions.kept);
+  const isKept = !!kept[boxId];
+  const totp = connection.totp();
+  const [asking, setAsking] = useState(false);
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function keepNow() {
+    setError(''); setBusy(true);
+    try {
+      const r = await connection.keepSignedIn(pw);
+      if (r.ok) { setAsking(false); setPw(''); return; }
+      setError(r.problem === 'needCode' && totp ? t('keepSignedInTotp') : t(PROBLEM_TEXT[r.problem], { e: r.message }));
+    } finally { setBusy(false); }
+  }
+  function onKeep(on: boolean) {
+    setError('');
+    if (on) { setAsking(true); return; }
+    setAsking(false);
+    void connection.forgetPassword();
+  }
+  return (
+    <Card title={t('signInSection')}>
+      <SwitchRow label={t('keepSignedIn')} value={isKept || asking} onChange={onKeep} disabled={totp && !isKept}
+        note={totp ? t('keepSignedInTotp') : t('keepSignedInNote')} testID="settings-keep" />
+      {asking && !isKept ? (
+        <>
+          <Text variant="small">{t('keepSignedInAsk')}</Text>
+          <Field label={t('password')} value={pw} onChangeText={setPw} secureTextEntry textContentType="password" autoComplete="current-password"
+            onSubmitEditing={() => { void keepNow(); }} testID="settings-password" />
+          <Button label={t('keepSignedInSave')} busy={busy} disabled={!pw} onPress={() => { void keepNow(); }} testID="settings-keep-save" />
+        </>
+      ) : null}
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </Card>
+  );
+}
+
+/** Pi-hole's own page (the page's "Advanced settings" link), at the address the app is allowed to talk to, in the in-app browser. */
+function openAdvanced(host: string): void {
+  hosts.origin(baseUrlFor(host)).then((origin) => openInApp(origin + '/admin/'), () => undefined);
+}
+
 export function MyBox() {
+  useLang();
   const { session, view } = useBox();
   const params = useLocalSearchParams<{ card?: string }>();
-  const box = connection.current.get().box;
-  const name = (box && box.name) || t('appName');
-  const info = view.boxInfo;
+  const current = useStore(connection.current);
+  const my = session ? currentMyBox() : null;
+  const v = useStore(my ? my.view : EMPTY);
+  const [visits, setVisits] = useState(0);
+  useFocusEffect(useCallback(() => {
+    if (!my) return undefined;
+    const blur = my.focus();
+    return () => { blur(); setVisits((n) => n + 1); };
+  }, [my]));
+
+  const box = current.box;
+  const client = current.client;
+  if (!session || !my || !v || !box || !client) return <Screen header><View /></Screen>;
   const m = view.model;
-  const learned = m && boxFeatures(info).learning ? <LearnedCard m={m} /> : null;
+  const info = view.boxInfo;
+  const serverNow = client.clock.nowSec();
+  const learned = m && boxFeatures(info).learning ? <LearnCard my={my} v={v} m={m} /> : null;
+
   return (
-    <Screen header overlay={<SessionToast />} onRefresh={session ? () => session.load() : undefined}>
+    <Screen header overlay={<SessionToast />} onRefresh={() => session.load()}>
       {params.card === 'learn' ? learned : null}
-      <Card title={t('boxSection')}>
-        <Row label={t('boxName')} value={name} />
-        <Row label={t('boxAddress')} value={box ? ltr(box.host) : ''} testID="home-address" />
-        <Row label={t('boxVersion')} value={info && info.version ? t('boxAboutVersion', { v: info.version }) : '…'} />
-      </Card>
-      <Text variant="small">{t('boxLater')}</Text>
+      <UpdatesCard my={my} v={v} m={m} serverNow={serverNow} />
+      <HealthCard v={v} info={info} serverNow={serverNow} clockOffsetMs={client.clock.offsetMs} />
       {params.card === 'learn' ? null : learned}
+      <AddressesCard v={v} info={info} host={box.host} session={session} />
+      <PasswordCard key={visits} my={my} v={v} />
+      <BackupCard my={my} v={v} />
+      <PowerCard my={my} v={v} />
+      {m && info && info.counter === true ? <CounterCard my={my} v={v} /> : null}
+      <AboutCard v={v} />
+
+      <LanguageCard />
+      <SignInCard boxId={box.id} />
       <Card title={t('helpTitle')}>
         <Button kind="plain" label={t('routerTitle')} onPress={() => router.push('/setup/router')} testID="help-router" />
         <Button kind="plain" label={t('byHandTitle')} onPress={() => router.push('/setup/by-hand')} testID="help-by-hand" />
+      </Card>
+      <Card title={t('advanced')}>
+        <Text variant="small">{t('myBoxAdvancedNote')}</Text>
+        <Button kind="plain" icon="external" label={t('advanced')} onPress={() => openAdvanced(box.host)} testID="advanced" />
+      </Card>
+      <Card title={t('boxSection')}>
+        <Row label={t('boxName')} value={box.name || t('appName')} />
+        <Row label={t('boxAddress')} value={ltr(box.host)} testID="home-address" />
+        <Button kind="plain" label={t('otherBox')} onPress={() => connection.findAgain()} testID="settings-other-box" />
+        <Button kind="plain" label={t('signOut')} onPress={() => { void connection.signOut(); }} testID="sign-out" />
       </Card>
       {__DEV__ && m ? (
         <Card title={t('devState')}>
           <Text variant="mono" selectable testID="state-json">{JSON.stringify(m.state, null, 2)}</Text>
         </Card>
       ) : null}
-      <View style={{ gap: space.sm }}>
-        <Button label={t('settingsTitle')} kind="plain" onPress={() => router.push('/settings')} testID="open-settings-screen" />
-        <Button label={t('signOut')} kind="plain" onPress={() => { void connection.signOut(); }} testID="sign-out" />
-      </View>
     </Screen>
   );
 }

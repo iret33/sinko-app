@@ -1,6 +1,6 @@
 // Times, numbers and addresses in words: the page's fmtAgo (Sinko web/app.js line 399), the live picture's numbers (pb-picture.js fmt,
 // fmtTile and the share, lines 61-65 and 375) and fmtAgoLong (line 700), and keeping an address left to right inside Arabic.
-import { boxWallTime, zoneInfo, type BoxInfo } from '../core/box';
+import { boxWallTime, durationParts, zoneInfo, type BoxInfo, type DurationUnit } from '../core/box';
 import { formatCount } from '../core/controls';
 import { fmtTile } from '../core/picture';
 import { list, locale, t } from './index';
@@ -28,6 +28,30 @@ export function relTime(epoch: number, nowSec: number): string {
     if (diff > -1440) return latinDigits(rtf.format(Math.round(diff / 60), 'hour'));
     return latinDigits(rtf.format(Math.round(diff / 1440), 'day'));
   } catch { return ''; }
+}
+
+/**
+ * pb-box.js agoText (line 851): "just now", "5 minutes ago", "3 hours ago", "2 days ago", from a number of seconds; always in numbers, never
+ * "yesterday".
+ */
+export function agoText(sec: number): string {
+  const s = Math.max(0, sec);
+  if (s < 60) return t('boxJustNow');
+  let n: number, unit: DurationUnit;
+  if (s < 3600) { n = Math.floor(s / 60); unit = 'minute'; }
+  else if (s < 2 * 86400) { n = Math.floor(s / 3600); unit = 'hour'; }
+  else { n = Math.floor(s / 86400); unit = 'day'; }
+  try { return latinDigits(new Intl.RelativeTimeFormat(locale(), { numeric: 'always' }).format(-n, unit)); } catch { return n + ' ' + unit.charAt(0); }
+}
+
+/** pb-box.js unitText (line 861): "3 days", "1 hour". */
+function unitText(n: number, unit: DurationUnit): string {
+  try { return latinDigits(new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: 'long' }).format(n)); } catch { return n + ' ' + unit; }
+}
+/** pb-box.js durationText (line 865): "3 days, 4 hours", the two biggest units. */
+export function durationText(sec: number): string {
+  const parts = durationParts(sec).map((p) => unitText(p[0], p[1]));
+  try { return new Intl.ListFormat(locale(), { style: 'narrow', type: 'unit' }).format(parts); } catch { return parts.join(' '); }
 }
 
 /** pb-picture.js fmt (line 61): a whole number in the reader's way of writing it, with Latin digits. */

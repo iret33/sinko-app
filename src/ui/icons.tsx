@@ -1,6 +1,6 @@
 // The app's icons: SF Symbols on iOS and Material Symbols on Android (expo-symbols), one name for both. They stand for the page's own
 // (web/index.html's sprite: i-home, i-book, i-play, i-stop, i-moon, i-device, i-pause, i-plus, i-close, i-box, i-alert, i-up, i-chevron,
-// i-shield, i-info, i-globe), so a parent who knows the page finds the same things. An icon is never the only way to say something: the
+// i-shield, i-info, i-globe, i-refresh, i-external, i-copy), so a parent who knows the page finds the same things. An icon is never the only way to say something: the
 // text or the label next to it says it, and icons are hidden from screen readers.
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 import { I18nManager, Platform, Text as RNText, View } from 'react-native';
@@ -30,6 +30,11 @@ export const ICONS = {
   info: { ios: 'info.circle', android: 'info' },
   globe: { ios: 'globe', android: 'public' },
   stop: { ios: 'stop.fill', android: 'stop' },
+  refresh: { ios: 'arrow.clockwise', android: 'refresh' },
+  external: { ios: 'arrow.up.forward.square', android: 'open_in_new' },
+  copy: { ios: 'doc.on.doc', android: 'content_copy' },
+  power: { ios: 'power', android: 'power_settings_new' },
+  file: { ios: 'doc.zipper', android: 'folder_zip' },
 } satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;
 
 export type IconName = keyof typeof ICONS;
