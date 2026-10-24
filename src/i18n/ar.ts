@@ -146,7 +146,6 @@ export const appAr: Record<AppKey, string> = {
   tabApps: 'التطبيقات',
   tabDevices: 'الأجهزة',
   tabActivity: 'النشاط',
-  activityLater: 'تظهر هنا الصورة الحية لإنترنت بيتك في إصدار قادم من التطبيق.',
   boxLater: 'التحديثات وإعادة التشغيل والنسخ الاحتياطية وبقية «صندوقي» تظهر هنا في إصدار قادم من التطبيق. وإلى ذلك الحين تجدها في صفحة الصندوق.',
   svcBlockHint: 'يحظره على أجهزة الأطفال',
   svcAllowHint: 'يسمح به من جديد',
@@ -162,6 +161,9 @@ export const appAr: Record<AppKey, string> = {
   bedBoxClock: 'هذه الأوقات بحسب ساعة الصندوق ({z})، وهاتفك مضبوط على منطقة زمنية أخرى. الساعة على الصندوق الآن {t}.',
   bedBoxUtc: 'الصندوق مضبوط على التوقيت العالمي (UTC) وليس على وقتك المحلي، وهذه الأوقات تتبع ساعته. الساعة على الصندوق الآن {t}.',
   bedUnsaved: 'لم يُحفظ بعد.',
+
+  liveCardHint: 'يفتح النشاط',
+  liveWhyHint: 'يعرض ما يعنيه هذا',
 };
 
 export const ar: Record<string, unknown> = { ...(sinko.ar as Record<string, unknown>), ...appAr };

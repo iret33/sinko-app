@@ -159,7 +159,6 @@ export const appEn = {
   tabApps: 'Apps',
   tabDevices: 'Devices',
   tabActivity: 'Activity',
-  activityLater: 'The live picture of your home’s internet comes here in a later version of the app.',
   boxLater: 'Updates, restarts, backups and the rest of My box come here in a later version of the app. Until then they are on the box’s page.',
   svcBlockHint: 'Blocks it on children’s devices',
   svcAllowHint: 'Allows it again',
@@ -175,6 +174,10 @@ export const appEn = {
   bedBoxClock: 'These times are on the box’s clock ({z}), and this phone is set to another time zone. On the box it is {t} now.',
   bedBoxUtc: 'The box is set to universal time (UTC), not to your local time, and these times follow its clock. On the box it is {t} now.',
   bedUnsaved: 'Not saved yet.',
+
+  // ---- the live picture (the page's live card, as the Activity tab and a card on Home)
+  liveCardHint: 'Opens Activity',
+  liveWhyHint: 'Shows what this means',
 } as const;
 
 export type AppKey = keyof typeof appEn;

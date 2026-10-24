@@ -14,6 +14,7 @@ import { TOUCH, font, radius, space, type, useTheme } from './theme';
 export * from './theme';
 export * from './icons';
 export * from './haptics';
+export * from './motion';
 
 /** How far from the bottom a toast sits: above a tab bar that floats over the content (iOS), else a little above the edge. */
 const ToastBottom = createContext<number>(space.xl);

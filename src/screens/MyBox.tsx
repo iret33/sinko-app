@@ -1,6 +1,6 @@
 // The My box tab, until the page's My box sheet (Sinko web/pb-box.js) comes to the app: the box (name, address, version), what it learned
 // (the list of pb-box.js's learning card, read only; the Apps tab's "See them" leads here), Setup help, the settings and signing out, and in
-// a development build the shared state as parseState reads it. The Activity tab waits for the live picture the same way.
+// a development build the shared state as parseState reads it.
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
@@ -62,15 +62,6 @@ export function MyBox() {
         <Button label={t('settingsTitle')} kind="plain" onPress={() => router.push('/settings')} testID="open-settings-screen" />
         <Button label={t('signOut')} kind="plain" onPress={() => { void connection.signOut(); }} testID="sign-out" />
       </View>
-    </Screen>
-  );
-}
-
-export function Activity() {
-  const { session } = useBox();
-  return (
-    <Screen header onRefresh={session ? () => session.load() : undefined}>
-      <Text variant="small">{t('activityLater')}</Text>
     </Screen>
   );
 }

@@ -24,6 +24,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
         <Stack.Screen name="add-device" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="live-detail" options={{ presentation: 'modal' }} />
         <Stack.Screen name="timer" options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true,
           sheetCornerRadius: 22, contentStyle: { backgroundColor: c.surface } }} />
       </Stack>

@@ -1,5 +1,8 @@
-// Times and addresses in words: the page's fmtAgo (Sinko web/app.js line 399), and keeping an address left to right inside Arabic.
+// Times, numbers and addresses in words: the page's fmtAgo (Sinko web/app.js line 399), the live picture's numbers (pb-picture.js fmt,
+// fmtTile and the share, lines 61-65 and 375) and fmtAgoLong (line 700), and keeping an address left to right inside Arabic.
 import { boxWallTime, zoneInfo, type BoxInfo } from '../core/box';
+import { formatCount } from '../core/controls';
+import { fmtTile } from '../core/picture';
 import { list, locale, t } from './index';
 
 /**
@@ -8,16 +11,31 @@ import { list, locale, t } from './index';
  */
 export function fmtAgo(epoch: number | null | undefined, nowSec: number): string {
   if (!epoch) return t('neverSeen');
+  return t('lastSeen', { t: relTime(epoch, nowSec) || latinDigits(new Date(epoch * 1000).toLocaleString(locale())) });
+}
+
+/**
+ * pb-picture.js fmtAgoLong (line 700): "5 minutes ago", "3 hours ago", "2 days ago", from seconds on the box's clock; '' without
+ * Intl.RelativeTimeFormat.
+ */
+export function relTime(epoch: number, nowSec: number): string {
   const diff = Math.round((epoch - nowSec) / 60);
   const RTF = typeof Intl !== 'undefined' ? (Intl as { RelativeTimeFormat?: typeof Intl.RelativeTimeFormat }).RelativeTimeFormat : undefined;
-  const rtf = RTF ? new RTF(locale(), { numeric: 'auto' }) : null;
-  let txt: string;
-  if (!rtf) txt = latinDigits(new Date(epoch * 1000).toLocaleString(locale()));
-  else if (diff > -60) txt = latinDigits(rtf.format(diff, 'minute'));
-  else if (diff > -1440) txt = latinDigits(rtf.format(Math.round(diff / 60), 'hour'));
-  else txt = latinDigits(rtf.format(Math.round(diff / 1440), 'day'));
-  return t('lastSeen', { t: txt });
+  if (!RTF) return '';
+  try {
+    const rtf = new RTF(locale(), { numeric: 'auto' });
+    if (diff > -60) return latinDigits(rtf.format(diff, 'minute'));
+    if (diff > -1440) return latinDigits(rtf.format(Math.round(diff / 60), 'hour'));
+    return latinDigits(rtf.format(Math.round(diff / 1440), 'day'));
+  } catch { return ''; }
 }
+
+/** pb-picture.js fmt (line 61): a whole number in the reader's way of writing it, with Latin digits. */
+export function fmtNum(n: number): string { return latinDigits(formatCount(n, locale())); }
+/** pb-picture.js fmtTile (line 62): a number on a narrow tile (123456 becomes 123K). */
+export function fmtTileNum(n: number): string { return latinDigits(fmtTile(n, locale())); }
+/** The share tile (renderStats, line 375): shown exactly, one decimal below 10 %. */
+export function fmtShare(n: number): string { return latinDigits(n.toLocaleString(locale())) + '%'; }
 
 /**
  * An address (192.168.1.50, A4:83:E7:12:34:56) or a number inside a sentence, isolated left to right: in Arabic, the colons of a MAC

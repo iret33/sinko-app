@@ -15,6 +15,7 @@ import { createControls, type Controls } from './controls';
 import { createDeviceCheck, type DeviceCheck } from './deviceCheck';
 import { createDiscovery } from './discovery';
 import { createLanguage } from './language';
+import { createLive, type Live } from './live';
 import type { BoxSession } from './model';
 import { bonjour, localNetworkAccess, MOCK_HOST, network } from './native';
 import { createSessions } from './session';
@@ -75,6 +76,16 @@ export function currentWatch(): BoxWatch | null {
   let w = watches.get(session);
   if (!w) { w = createWatch({ session, client }); watches.set(session, w); }
   return w;
+}
+
+const lives = new WeakMap<BoxSession, Live>();
+/** The live picture of the selected box (one per box session, shared by Activity, Home's card and the detail sheet); null when none is selected. */
+export function currentLive(): Live | null {
+  const { session, client } = connection.current.get();
+  if (!session || !client) return null;
+  let l = lives.get(session);
+  if (!l) { l = createLive({ session, client, appState: AppState }); lives.set(session, l); }
+  return l;
 }
 
 /** A "Check this device" for the selected box. */

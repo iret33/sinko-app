@@ -2,8 +2,8 @@
 // /api/queries on the box's clock, which queries are worth animating, the most stopped apps, the day by the hour, and what the
 // picture says about each child's device.
 //
-// Port of Sinko web/pb-core.js (statuses, names, numbers, following the query log, deciding what to animate, the numbers, device
-// states: lines 15-171 and 251-315). The curves for the wires (lerp, wire, elbow, trace, pointAt) and formatCount are not ported yet.
+// Port of Sinko web/pb-core.js (statuses, names, numbers, following the query log, deciding what to animate, the curves for the wires,
+// the numbers, device states: lines 15-315). formatCount is in controls.ts.
 
 // ------------------------------------------------------------------ statuses
 // FTL's query status strings (get_query_status_str in FTL's datastructure.c). pb-core.js lines 17-20
@@ -170,10 +170,12 @@ export class Feed {
 
 // ------------------------------------------------------------------ deciding what to animate
 /** What the pacer weighs: a feed event, after the page has named its app and its child. */
-export interface PacedEvent { kind?: string; app?: string | null; child?: boolean; [k: string]: unknown }
+export interface Paced { kind?: string; app?: string | null; child?: boolean }
+/** Any such event, with whatever else it carries. */
+export interface PacedEvent extends Paced { [k: string]: unknown }
 
 /** pb-core.js priority (line 136): higher = more worth showing. Blocked, known apps and children's devices first; memory answers last. */
-export function priority(ev: PacedEvent): number {
+export function priority(ev: Paced): number {
   return (ev.kind === 'blocked' ? 4 : 0) + (ev.app ? 3 : 0) + (ev.child ? 2 : 0) + (ev.kind === 'memory' ? -1 : 0);
 }
 
@@ -181,7 +183,7 @@ export function priority(ev: PacedEvent): number {
  * pb-core.js Pacer (line 144). Hands out queued events at a gentle pace and never lets the queue grow: when it is full, the least
  * interesting event is dropped (it still counts in the numbers, it just does not get its own packet).
  */
-export class Pacer<E extends PacedEvent = PacedEvent> {
+export class Pacer<E extends Paced = PacedEvent> {
   gap: number;                     // ms between packets: about 2.6 per second at most
   max: number;
   queue: E[];
@@ -219,6 +221,101 @@ export class Pacer<E extends PacedEvent = PacedEvent> {
     this.last = now;
     return this.queue.splice(best, 1)[0];
   }
+}
+
+// ------------------------------------------------------------------ curves for the wires
+export interface Point { x: number; y: number }
+/** pb-core.js wire (line 179): a cubic curve. */
+export interface Curve { p0: Point; p1: Point; p2: Point; p3: Point; d: string }
+/** pb-core.js elbow and trace (lines 192, 210): straight runs through `pts`, with the length of each and in all. */
+export interface Polyline { pts: Point[]; lens: number[]; total: number; d: string }
+
+/** pb-core.js lerp (line 174). */
+export function lerp(a: number, b: number, t: number): number { return a + (b - a) * t; }
+/** pb-core.js easeInOut (line 175). */
+export function easeInOut(t: number): number { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+/** pb-core.js clamp01 (line 176). */
+export function clamp01(t: number): number { return t < 0 ? 0 : t > 1 ? 1 : t; }
+
+/** pb-core.js wire (line 179): a smooth S-curve from a to b; it leaves along the longer axis, so wires look right in any layout. */
+export function wire(a: Point, b: Point): Curve {
+  const horizontal = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+  const c1 = horizontal ? { x: lerp(a.x, b.x, 0.5), y: a.y } : { x: a.x, y: lerp(a.y, b.y, 0.5) };
+  const c2 = horizontal ? { x: lerp(a.x, b.x, 0.5), y: b.y } : { x: b.x, y: lerp(a.y, b.y, 0.5) };
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return { p0: a, p1: c1, p2: c2, p3: b,
+    d: 'M' + r(a.x) + ' ' + r(a.y) + 'C' + r(c1.x) + ' ' + r(c1.y) + ' ' + r(c2.x) + ' ' + r(c2.y) + ' ' + r(b.x) + ' ' + r(b.y) };
+}
+
+/**
+ * pb-core.js elbow (line 192). A right-angled wire from a to b, the 8-bit way: along `axis` ('v' or 'h'; the longer one when not given)
+ * to the halfway line, across, then on to b. Wires from a row of devices to one box meet on the same halfway line, so they read as one bus
+ * into one input.
+ */
+export function elbow(a: Point, b: Point, axis?: 'v' | 'h'): Polyline {
+  const vertical = axis ? axis === 'v' : Math.abs(b.y - a.y) >= Math.abs(b.x - a.x);
+  const pts: Point[] = [a], lens: number[] = [];
+  let mid, total = 0, i, l;
+  if (vertical) { mid = lerp(a.y, b.y, 0.5); pts.push({ x: a.x, y: mid }, { x: b.x, y: mid }); }
+  else { mid = lerp(a.x, b.x, 0.5); pts.push({ x: mid, y: a.y }, { x: mid, y: b.y }); }
+  pts.push(b);
+  const r = (n: number) => Math.round(n * 10) / 10;
+  let d = 'M' + r(a.x) + ' ' + r(a.y);
+  for (i = 1; i < pts.length; i++) {
+    l = Math.abs(pts[i].x - pts[i - 1].x) + Math.abs(pts[i].y - pts[i - 1].y);
+    lens.push(l); total += l;
+    d += 'L' + r(pts[i].x) + ' ' + r(pts[i].y);
+  }
+  return { pts, lens, total, d };
+}
+
+/**
+ * pb-core.js trace (line 210). A printed-circuit trace through `pts`: straight runs, each corner cut at 45 degrees by up to `chamfer` px
+ * (never more than half of either run, so short runs stay sharp). Lengths are true distances, so a signal moves at an even speed along the
+ * diagonals too. Same shape as elbow().
+ */
+export function trace(pts: Point[], chamfer?: number): Polyline {
+  const out: Point[] = [pts[0]], lens: number[] = [];
+  let i, a, b, c, l1, l2, k, total = 0, l;
+  for (i = 1; i < pts.length - 1; i++) {
+    a = pts[i - 1]; b = pts[i]; c = pts[i + 1];
+    l1 = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+    l2 = Math.sqrt((c.x - b.x) * (c.x - b.x) + (c.y - b.y) * (c.y - b.y));
+    k = Math.min(chamfer || 0, l1 / 2, l2 / 2);
+    if (k > 0.5 && l1 && l2) {
+      out.push({ x: b.x - (b.x - a.x) / l1 * k, y: b.y - (b.y - a.y) / l1 * k });
+      out.push({ x: b.x + (c.x - b.x) / l2 * k, y: b.y + (c.y - b.y) / l2 * k });
+    } else {
+      out.push(b);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  const r = (n: number) => Math.round(n * 10) / 10;
+  let d = 'M' + r(out[0].x) + ' ' + r(out[0].y);
+  for (i = 1; i < out.length; i++) {
+    l = Math.sqrt((out[i].x - out[i - 1].x) * (out[i].x - out[i - 1].x) + (out[i].y - out[i - 1].y) * (out[i].y - out[i - 1].y));
+    lens.push(l); total += l;
+    d += 'L' + r(out[i].x) + ' ' + r(out[i].y);
+  }
+  return { pts: out, lens, total, d };
+}
+
+/** pb-core.js pointAt (line 234): the point at fraction t (0..1) along a wire() curve or an elbow() or trace() line. */
+export function pointAt(w: Curve | Polyline, t: number): Point {
+  t = clamp01(t);
+  if ('pts' in w) {
+    let want = t * w.total, i, f;
+    for (i = 0; i < w.lens.length; i++) {
+      if (want <= w.lens[i] || i === w.lens.length - 1) {
+        f = w.lens[i] ? Math.min(1, want / w.lens[i]) : 1;
+        return { x: lerp(w.pts[i].x, w.pts[i + 1].x, f), y: lerp(w.pts[i].y, w.pts[i + 1].y, f) };
+      }
+      want -= w.lens[i];
+    }
+    return { x: w.pts[w.pts.length - 1].x, y: w.pts[w.pts.length - 1].y };
+  }
+  const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+  return { x: a * w.p0.x + b * w.p1.x + c * w.p2.x + d * w.p3.x, y: a * w.p0.y + b * w.p1.y + c * w.p2.y + d * w.p3.y };
 }
 
 // ------------------------------------------------------------------ the numbers

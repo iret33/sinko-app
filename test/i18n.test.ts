@@ -9,7 +9,7 @@ import { appEn, en } from '../src/i18n/en';
 import strings from '../src/i18n/sinko-strings.json';
 import { getLang, guessLang, list, setLang, t } from '../src/i18n';
 import { fmtAgo, fmtHHMM, isolate, latinDigits, listText, ltr, weekdayNames, zoneNote } from '../src/i18n/format';
-import { parseBoxInfo } from '../src/core';
+import { EXPLAIN_TEXT, STATE_TEXT, parseBoxInfo } from '../src/core';
 import { PROBLEM_TEXT } from '../src/state/auth';
 
 const S = strings as unknown as { en: Record<string, unknown>; ar: Record<string, unknown> };
@@ -38,7 +38,7 @@ function sources(dir: string): string[] {
 }
 
 test('every word the app asks for is there in English and Arabic', () => {
-  const asked = new Set<string>(Object.values(PROBLEM_TEXT));
+  const asked = new Set<string>([...Object.values(PROBLEM_TEXT), ...Object.values(STATE_TEXT), ...Object.values(EXPLAIN_TEXT)]);
   for (const file of [...sources(join(ROOT, 'app')), ...sources(join(ROOT, 'src'))]) {
     const text = readFileSync(file, 'utf8');
     for (const m of text.matchAll(/\bt\(\s*'([A-Za-z0-9_]+)'/g)) asked.add(m[1]);

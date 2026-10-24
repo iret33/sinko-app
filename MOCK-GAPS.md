@@ -16,6 +16,7 @@ neither of them does, so nobody mistakes a pass against the mock for a pass agai
 | Setup not finished | `GET /api/groups` shows no `pb-*` group, as on a ready-made box during its first start (with `--open`: the app waits instead of offering the claim). | `POST /__dev__/installed {"done":false}` |
 | Devices that asked just now | Moves a device's `lastQuery` (by MAC or address, or all of them) to the box's now, minus `ago` seconds; adds devices to the network table. | `POST /__dev__/devices/touch {"hwaddr"?, "ip"?, "ago"?}`, `POST /__dev__/devices/add {"hwaddr","ip","name"?,"macVendor"?}` |
 | A device asks the box something | A query from that address is in `/api/queries` at once (merged into the mock's own log, newest first, with `from`, `until` and `length`), stamped on the box's clock minus `ago` seconds. Like FTL, the device's `lastQuery` does not move with it; `touch: true` moves it too. | `POST /__dev__/queries/add {"ip", "domain"?, "status"?, "ago"?, "touch"?}` |
+| Privacy levels and blocking | FTL's privacy level as FTL answers it: level 1 every domain in `/api/queries` is `hidden` and `/api/stats/top_domains` answers `total_queries: -1`; level 2 every client is `0.0.0.0` too (and `top_clients` answers -1); level 3 `/api/queries` is `{ queries: [], cursor: null }`. `GET /api/dns/blocking` can say `disabled` or `failure`. Only these answers change: the summary, the history and the mock's own log underneath stay as they are. | `POST /__dev__/privacy {"level":2}`, `POST /__dev__/blocking {"blocking":"disabled"}` / `{"blocking":null}` |
 | `/api/info/client` | Answers any address (the mock always says `192.168.1.21`, a child's iPad). | `POST /__dev__/client {"ip":"192.168.1.9"}` / `{"ip":null}` |
 | Timers and bedtime | `bin/sinko Controller.tick`: a timer that is over restores the rules saved with it, bedtime switches the internet off and on, on the box's wall clock (box.json's `utcOffset`, `+03:00`), every 5 s and on demand. | `POST /__dev__/tick`, `POST /__dev__/scheduler {"tickSeconds":…}` |
 | Ending a timer, starting bedtime | "End the timer now": the stored timer's time is up, and the pass that follows ends it as the box does. "Start bedtime now" and "End bedtime now": the passes act as if the box's clock were inside (or outside) the bedtime window, whatever the stored schedule says, until "Follow the clock". Each runs a pass at once. | `POST /__dev__/timer/end`, `POST /__dev__/bedtime {"now":"on"}` / `"off"` / `"clock"` |
@@ -54,8 +55,10 @@ A dev menu with buttons for all of this is at `http://127.0.0.1:8080/__dev__/`.
   ignores client groups, `pb-offline`, `pb-paused` and the `^.*$` rule: an offline or paused child still shows normal traffic.
 - `lastQuery` of a device never moves by itself, not even with `--live` traffic or a query sent from the dev menu: only `devices/touch` (or
   `queries/add` with `touch`) moves it. FTL writes it now and then, a while after the query.
-- Privacy levels, the hidden per-client history, failing `/api/info/*` calls, temperature, memory and the like are switches of the mock's
-  `Store` with no HTTP endpoint, so they cannot be changed while it runs.
+- The hidden per-client history, failing `/api/info/*` calls, temperature, memory and the like are switches of the mock's `Store` with no
+  HTTP endpoint, so they cannot be changed while it runs. (The proxy imitates the privacy levels' answers itself, above.)
+- The summary (`/api/stats/summary`) and `/api/history` count only the mock's own log: queries sent from the dev menu are in `/api/queries`
+  only, so the app's numbers count them on top of the summary until the next one, as the page does, and the next summary drops them again.
 
 **The scheduler**
 - Not run: learning new addresses (`Learner`), automatic updates at night, the daily check, the 5-minute gap between update runs, the

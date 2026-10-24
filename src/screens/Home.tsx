@@ -1,6 +1,7 @@
 // The Home tab: the top of the page's main view. The hero, the banners (the scheduler is silent; an update is ready, running or failed, which
-// opens My box), the setup list until it is done, the quick modes (Homework at once; Free time and Offline break through the timer sheet),
-// and bedtime, which opens its own screen. Right after the parent chose the box's password the guided setup opens once.
+// opens My box), the setup list until it is done, the live picture's headline and numbers (which open Activity), the quick modes (Homework
+// at once; Free time and Offline break through the timer sheet), and bedtime, which opens its own screen. Right after the parent chose the
+// box's password the guided setup opens once.
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
@@ -16,6 +17,7 @@ import type { Model } from '../state/model';
 import { Card, Icon, Notice, Screen, Section, Text, TOUCH, font, radius, space, useTheme, type IconName } from '../ui';
 import { useBox, useSchedulerSilent } from './boxParts';
 import { Hero } from './Hero';
+import { LiveCard } from './liveParts';
 import { SessionToast, SetupChecklist } from './setupParts';
 
 /** One of the quick modes (the page's .mode button). `on`: its timer runs now (.mode-on). */
@@ -85,6 +87,8 @@ export function Home() {
       ) : null}
 
       {setup && list && !list.hide ? <SetupChecklist setup={setup} list={list} busy={busy} title={t('setupTitle')} /> : null}
+
+      <LiveCard />
 
       <Section title={t('modes')}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm + 2 }}>

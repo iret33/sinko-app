@@ -12,10 +12,16 @@ adding the first child's device, and the counter question.
 
 Signed in, the app has five native tabs. **Home**: the hero (a timer counting down on the box's clock with End now, the internet off at
 bedtime or by hand with Turn internet on, or children online with Turn internet off), the banners (the box's scheduler is silent; an update
-is ready, running or failed), the setup list, the quick modes (Homework, Free time, Offline break, with the timer sheet) and bedtime, which
-opens its own screen. **Apps**: every app by category, blocked or allowed with a tap, Allow all and Block all, and what the box learned.
-**Devices**: the children's devices, paused, resumed or removed. **Activity** and **My box** come with the next parts (My box has the box,
-what it learned, Setup help, the settings and Sign out until then). Every control does on the box exactly what the page does
+is ready, running or failed), the setup list, the live picture's headline with its three numbers (which opens Activity), the quick modes
+(Homework, Free time, Offline break, with the timer sheet) and bedtime, which opens its own screen. **Apps**: every app by category, blocked
+or allowed with a tap, Allow all and Block all, and what the box learned. **Devices**: the children's devices, paused, resumed or removed.
+**Activity**: the page's live picture. Its headline (the page's verdict: blocking off, no devices, free time, devices that need a look, the
+internet off, the rules set, everything paused, the rules working), a board where a light travels each query's way (into the black hole
+for a no, back from the box's memory, out to the internet and back for a yes; still with Reduce Motion), Checked, Stopped and Share stopped
+for the whole home over 24 hours, each child's device with its state and why, what just happened (never a domain name), the privacy notes
+when the box hides names or queries, and the detail sheet (busy hours, the apps stopped most, how it works). It is polled only while
+Activity or Home is in front. **My box** comes with the next part (it has the box, what it learned, Setup help, the settings and Sign out
+until then). Every control does on the box exactly what the page does
 (`test/state/controls.test.ts`); unlike the page, the app never drops a tap while another action runs, and its bedtime form shows another
 phone's change after a save.
 
@@ -51,7 +57,7 @@ of updates, restarts and shut-downs, and more (see [MOCK-GAPS.md](MOCK-GAPS.md))
 
 - iOS Simulator: `127.0.0.1:8080`. Android emulator: `10.0.2.2:8080`. A development build lists the mock box on the find screen by itself.
 - Dev menu: <http://127.0.0.1:8080/__dev__/> in a browser on this computer. Among other things it ends a running timer and starts and
-  ends bedtime now (Clock and scheduler).
+  ends bedtime now (Clock and scheduler), and sends a child's queries, sets a privacy level or switches blocking off (Live picture).
 - The parent page itself: <http://127.0.0.1:8080/> (Sinko's own `web/`), to compare with the app: both change the same box.
 - Options: `npm run mock -- --open` (no password set, for the claim screen), `-- --live` (demo traffic), `-- --update 3.2.0` (a newer
   version on offer), `-- --old-box` (no `/pb/box.json`), `-- --port 8090`, `-- --host 0.0.0.0` (lets a real phone on the Wi-Fi in).

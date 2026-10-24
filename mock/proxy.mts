@@ -9,6 +9,7 @@
 //   box.json      api, boxId and hostname (Sinko 3.2) can be set or taken away, and the Sinko groups hidden (setup not finished).
 //   devices       a device's lastQuery can be moved forward (and devices added), so the router and device checks can pass.
 //   queries       a device can ask the box something: the query is in /api/queries at once, and its lastQuery moves only when asked.
+//   privacy       FTL's privacy levels (1 hides domains, 2 clients too, 3 every query) and Pi-hole's blocking switched off, as FTL answers them.
 //   scheduler     timers end and bedtime switches like bin/sinko Controller.tick, and update, check, restart and shut-down requests get the
 //                 outcome picked in the dev menu (mock/scheduler.mts).
 //   /api/info/client  can answer an address that is not a child's device.
@@ -57,6 +58,10 @@ export interface Settings {
   clientIp: string | null;
   skewSec: number;
   heartbeatAgeSec: number;
+  /** FTL's privacy level: 1 hides domains, 2 clients too, 3 every query (the mock's own Store.privacy has no HTTP switch). */
+  privacy: number;
+  /** What GET /api/dns/blocking says ('enabled', 'disabled', 'failure'); null: the mock's own answer. */
+  blocking: string | null;
 }
 
 export interface Proxy {
@@ -89,7 +94,7 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
   const up = options.upstreamPort;
   const admin = new Admin(up, PASSWORD);
   const settings: Settings = { totpCode: null, totpUsed: null, seatsFull: false, rateLimited: false, boxInfo: {}, installed: true, clientIp: null,
-    skewSec: 0, heartbeatAgeSec: 0 };
+    skewSec: 0, heartbeatAgeSec: 0, privacy: 0, blocking: null };
   // What the box says about itself, read once from the mock.
   const info = json(await request(up, 'GET', '/pb/box.json', { Accept: 'application/json' })) as Dict;
   const offsetText = typeof info.utcOffset === 'string' ? info.utcOffset : '';
@@ -156,6 +161,18 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
       recordsFiltered: (j.recordsFiltered || 0) + extra.length }));
   }
 
+  /**
+   * What FTL hides at each privacy level (tests/mock_pihole.py queries and top_domains, from FTL's api/queries.c and api/stats.c): level 1
+   * every domain is "hidden", level 2 every client is 0.0.0.0 too, level 3 there are no queries at all and a null cursor.
+   */
+  function privacyQueries(body: Buffer): Buffer {
+    if (!settings.privacy) return body;
+    if (settings.privacy >= 3) return Buffer.from(JSON.stringify({ queries: [], cursor: null }));
+    const j = JSON.parse(body.toString('utf8') || '{}') as { queries?: Query[] };
+    const rows = (j.queries || []).map((q) => ({ ...q, domain: 'hidden', client: settings.privacy >= 2 ? { ip: '0.0.0.0', name: null } : q.client }));
+    return Buffer.from(JSON.stringify({ ...j, queries: rows }));
+  }
+
   async function dev(req: http.IncomingMessage, res: http.ServerResponse, path: string, body: Buffer): Promise<void> {
     const send = (code: number, payload: unknown) => {
       const data = Buffer.from(JSON.stringify(payload, null, 1));
@@ -218,6 +235,12 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
         if (b.touch === true) deviceTimes.set(b.ip.toLowerCase(), Math.floor(q.time));
         return send(200, { ok: true, query: q });
       }
+      case '/__dev__/privacy':
+        settings.privacy = Math.max(0, Math.min(3, Math.floor(Number(b.level) || 0)));
+        return send(200, { ok: true, privacy: settings.privacy });
+      case '/__dev__/blocking':
+        settings.blocking = b.blocking === 'enabled' || b.blocking === 'disabled' || b.blocking === 'failure' ? b.blocking : null;
+        return send(200, { ok: true, blocking: settings.blocking });
       case '/__dev__/client':
         settings.clientIp = typeof b.ip === 'string' && b.ip ? b.ip : null;
         return send(200, { ok: true, clientIp: settings.clientIp });
@@ -367,7 +390,10 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
 
     if (a.status === 200 && method === 'GET') {
       if (path === '/api/network/devices') data = await devices(data);
-      else if (path === '/api/queries') data = queries(data, url.searchParams);
+      else if (path === '/api/queries') data = privacyQueries(queries(data, url.searchParams));
+      else if (path === '/api/stats/top_domains' && settings.privacy >= 1) data = Buffer.from(JSON.stringify({ domains: [], total_queries: -1, blocked_queries: -1 }));
+      else if (path === '/api/stats/top_clients' && settings.privacy >= 2) data = Buffer.from(JSON.stringify({ clients: [], total_queries: -1, blocked_queries: -1 }));
+      else if (path === '/api/dns/blocking' && settings.blocking) data = Buffer.from(JSON.stringify({ blocking: settings.blocking, timer: null, took: 0.0001 }));
       else if (path === '/api/info/client' && settings.clientIp) data = Buffer.from(JSON.stringify({ ...(json(a) as Dict), remote_addr: settings.clientIp }));
       else if (path === '/pb/box.json') {
         const j = json(a) as Dict;

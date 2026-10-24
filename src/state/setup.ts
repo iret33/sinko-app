@@ -1,6 +1,6 @@
 // The guided setup of one box: the page's setup list (Sinko web/app.js renderSetup line 1027, answerCounter line 1073, hideSetup line 1076),
 // the router check that ticks it, and adding a child's device (submitDevice, line 969). What the page did while drawing the list (write
-// setup.done once everything is done) is a subscriber of the model here, so it happens once whichever screen is open.
+// setup.done once everything is done) is a subscriber of the model's loads here, so it happens once whichever screen is open.
 import type { Client } from '../api/client';
 import {
   Poller, deviceRequest, routerPointsHere, setupList, shadowRowsFor, wakeOnActive, type AppStateLike, type Device, type SetupList,
@@ -66,9 +66,15 @@ export function createSetup(deps: SetupDeps): Setup {
   }
 
   function watch(): () => void {
-    let saving = false, wasShown = false, written = false;
+    let saving = false, wasShown = false, written = false, seen = -1;
     const check = () => {
-      const l = list();
+      // The page runs renderSetup when it draws, once per load, never on a change the page makes in between: a write's own update of the
+      // model (the counter's answer, from run()) would start this write while run() is about to load, and a load that reads the groups
+      // before this write lands would put setup.done back to false.
+      const v = session.view.get();
+      if (v.loadedAt === seen && v.model) return;
+      seen = v.loadedAt;
+      const l = list(v);
       if (!l) return;
       if (l.save && !saving && !written) {
         // The page says "Everything is set up." when the list had been shown. It reads setupWasShown after the write, by which time its
