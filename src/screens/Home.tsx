@@ -1,91 +1,103 @@
-// Signed in. Until the feature screens come, this shows the setup list (the page's #setup card) until it is done, the children's devices
-// with Add device, the box, Setup help (the page's #help: the router guide and the guide for one device) and, in a development build,
-// the shared state as parseState reads it. It loads the box every 30 s while the app is in front (Sinko's Poller, with AppState for "the
-// page is hidden"), and right after the parent chose the box's password it opens the guided setup once.
+// The Home tab: the top of the page's main view. The hero, the banners (the scheduler is silent; an update is ready, running or failed, which
+// opens My box), the setup list until it is done, the quick modes (Homework at once; Free time and Offline break through the timer sheet),
+// and bedtime, which opens its own screen. Right after the parent chose the box's password the guided setup opens once.
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { AppState, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
 
 import { serverNowSec } from '../api';
-import { Poller, appStateVisible, wakeOnActive } from '../core';
+import { updateBanner, type TimerMode } from '../core';
 import { t } from '../i18n';
-import { fmtAgo, isolate, ltr } from '../i18n/format';
+import { fmtHHMM, listText, weekdayNames } from '../i18n/format';
 import { connection } from '../state/app';
 import { appTooOld } from '../state/compat';
-import { Button, Card, Notice, Row, Screen, Text, space } from '../ui';
-import { Top } from './common';
-import { SessionToast, SetupChecklist, useSetup } from './setupParts';
+import { actionKey } from '../state/controls';
+import type { Model } from '../state/model';
+import { Card, Icon, Notice, Screen, Section, Text, TOUCH, font, radius, space, useTheme, type IconName } from '../ui';
+import { useBox, useSchedulerSilent } from './boxParts';
+import { Hero } from './Hero';
+import { SessionToast, SetupChecklist } from './setupParts';
 
-/** app.js POLL_MS (line 16). */
-const POLL_MS = 30000;
+/** One of the quick modes (the page's .mode button). `on`: its timer runs now (.mode-on). */
+function Mode({ icon, name, desc, on, busy, disabled, onPress, testID }:
+  { icon: IconName; name: string; desc: string; on: boolean; busy: boolean; disabled: boolean; onPress: () => void; testID: string }) {
+  const { c } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={name + ', ' + desc} accessibilityState={{ selected: on, busy, disabled }}
+      disabled={disabled} onPress={onPress} testID={testID}
+      style={({ pressed }) => ({ flex: 1, minHeight: 118, minWidth: 96, padding: space.md, gap: space.xs, borderRadius: radius.lg, borderWidth: 1,
+        borderColor: on ? c.lagoon : c.line, backgroundColor: on ? c.lagoonSoft : c.surface, opacity: disabled && !busy ? 0.5 : pressed ? 0.75 : 1,
+        boxShadow: '0 1px 2px rgba(18,44,41,0.06)' })}>
+      <View style={{ height: 30, justifyContent: 'center' }}>
+        {busy ? <ActivityIndicator color={c.lagoon} /> : <Icon name={icon} size={26} color={c.lagoon} />}
+      </View>
+      <RNText style={{ color: c.ink, fontSize: 15, ...font(700) }}>{name}</RNText>
+      <RNText style={{ color: c.ink2, fontSize: 12.5, lineHeight: 17, ...font(400) }}>{desc}</RNText>
+    </Pressable>
+  );
+}
+
+/** The bedtime card: what is set, and the way to its screen. */
+function BedtimeCard({ m }: { m: Model }) {
+  const sc = m.state.schedule;
+  const days = weekdayNames(true);
+  const lines = !sc.enabled ? [t('bedIsOff')] : [
+    t('bedSummary', { from: fmtHHMM(sc.start), until: fmtHHMM(sc.end) }),
+    sc.days.length === 7 ? t('bedEveryNight') : t('bedNights', { d: listText(sc.days.map((d) => days[d])) }),
+  ];
+  return (
+    <Card title={t('bedtime')} onPress={() => router.push('/home/bedtime')} label={[t('bedtime')].concat(lines).join(', ')} testID="bedtime-card">
+      {lines.map((l, i) => <Text key={i} variant="small">{l}</Text>)}
+    </Card>
+  );
+}
 
 export function Home() {
-  const { setup, view } = useSetup();
-  const current = connection.current.get();
-  const session = current.session;
-  const box = current.box;
-  const name = (box && box.name) || t('appName');
+  const { session, view, controls, setup, watch, busy, action } = useBox();
+  const box = connection.current.get().box;
   const m = view.model;
-
-  useEffect(() => {
-    if (!session) return;
-    const poller = new Poller({ tasks: [{ name: 'model', every: POLL_MS, run: () => session.load() }], visible: appStateVisible(AppState) });
-    poller.start();
-    const stop = wakeOnActive(poller, AppState);
-    return () => { poller.stop(); stop(); };
-  }, [session]);
-
-  useEffect(() => (setup ? setup.watch() : undefined), [setup]);
+  const silent = useSchedulerSilent(watch);
 
   // The first model after the parent chose the password: the guided setup, unless the box says setup is done already.
   useEffect(() => {
     if (m && box && connection.takeFreshClaim(box.id) && !m.state.setup.done) router.push('/setup');
   }, [m, box]);
 
+  if (!m || !session) return <Screen header><View /></Screen>;
   const info = view.boxInfo;
   const list = setup ? setup.list(view) : null;
-  const nowSec = serverNowSec();
+  const banner = updateBanner(m.state, serverNowSec(), (info && info.version) || '');
+  const tm = m.state.timer;
+  const reload = () => { void session.load().catch(() => undefined); };
+  const openTimer = (mode: TimerMode) => router.push({ pathname: '/timer', params: { mode } });
+
   return (
-    <Screen overlay={<SessionToast />}>
-      <Top title={name} sub={t('homeSignedIn', { name })} />
-      {appTooOld(info) ? <Notice kind="warn" testID="app-too-old">{t('appUpdateNeeded')}</Notice> : null}
-      {view.banner ? <Notice kind="warn">{view.banner}</Notice> : null}
+    <Screen header overlay={<SessionToast />} onRefresh={() => session.load()}>
+      <Hero m={m} controls={controls} busy={busy} action={action} onReload={reload} />
 
-      {setup && list && !list.hide ? <SetupChecklist setup={setup} list={list} busy={view.busy} title={t('setupTitle')} /> : null}
-
-      {m ? (
-        <Card title={t('devices')}>
-          {m.kids.length ? m.kids.map((k) => (
-            <View key={k.row.client} style={{ gap: 2 }} testID={'kid-' + k.row.client}>
-              <Text variant="heading">{isolate(k.name)}</Text>
-              <Text variant="small">{[ltr(k.row.client), fmtAgo(k.dev && k.dev.lastQuery, nowSec)].join('  ')}</Text>
-              {k.shadow.length ? <Text variant="error">{t('shadowed', { r: k.shadow.map((x) => ltr(x.client)).join(', ') })}</Text> : null}
-            </View>
-          )) : <Text variant="small">{t('noDevices')}</Text>}
-          <Button kind="plain" label={t('addDevice')} disabled={view.busy} onPress={() => router.push('/add-device')} testID="home-add-device" />
-        </Card>
+      {appTooOld(info) ? <Notice kind="warn" icon="warn" testID="app-too-old">{t('appUpdateNeeded')}</Notice> : null}
+      {silent ? <Notice kind="warn" icon="warn" testID="scheduler-down">{t('schedulerDown')}</Notice> : null}
+      {banner ? (
+        <Notice kind={banner.key === 'updateFailed' ? 'warn' : 'info'} icon="update" testID="update-banner"
+          onPress={() => router.navigate('/box')}>
+          {banner.key === 'updateReady' ? t('updateReady', { v: banner.v }) : t(banner.key)}
+        </Notice>
       ) : null}
 
-      <Card title={t('boxSection')}>
-        <Row label={t('boxName')} value={name} />
-        <Row label={t('boxAddress')} value={box ? ltr(box.host) : ''} testID="home-address" />
-        <Row label={t('boxVersion')} value={info && info.version ? t('boxAboutVersion', { v: info.version }) : '…'} />
-      </Card>
+      {setup && list && !list.hide ? <SetupChecklist setup={setup} list={list} busy={busy} title={t('setupTitle')} /> : null}
 
-      <Card title={t('helpTitle')}>
-        <Button kind="plain" label={t('routerTitle')} onPress={() => router.push('/setup/router')} testID="help-router" />
-        <Button kind="plain" label={t('byHandTitle')} onPress={() => router.push('/setup/by-hand')} testID="help-by-hand" />
-      </Card>
+      <Section title={t('modes')}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm + 2 }}>
+          <Mode icon="homework" name={t('homework')} desc={t('homeworkDesc')} on={false} busy={action === actionKey.homework} disabled={busy}
+            onPress={() => { if (controls) void controls.homework(); }} testID="mode-homework" />
+          <Mode icon="free" name={t('freeTime')} desc={t('freeTimeDesc')} on={!!tm && tm.mode === 'free'} busy={action === actionKey.timer('free')}
+            disabled={busy} onPress={() => openTimer('free')} testID="mode-free" />
+          <Mode icon="break" name={t('breakTime')} desc={t('breakTimeDesc')} on={!!tm && tm.mode === 'block'} busy={action === actionKey.timer('block')}
+            disabled={busy} onPress={() => openTimer('block')} testID="mode-block" />
+        </View>
+      </Section>
 
-      {__DEV__ && m ? (
-        <Card title={t('devState')}>
-          <Text variant="mono" selectable testID="state-json">{JSON.stringify(m.state, null, 2)}</Text>
-        </Card>
-      ) : null}
-      <View style={{ gap: space.sm }}>
-        <Button label={t('settingsTitle')} kind="plain" onPress={() => router.push('/settings')} testID="open-settings-screen" />
-        <Button label={t('signOut')} kind="plain" onPress={() => { void connection.signOut(); }} testID="sign-out" />
-      </View>
+      <View style={{ marginTop: space.sm, minHeight: TOUCH }}><BedtimeCard m={m} /></View>
     </Screen>
   );
 }

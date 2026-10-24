@@ -50,7 +50,32 @@
             "ar"
           ]
         }
-      ]
+      ],
+      [
+        "expo-font",
+        {
+          "ios": {
+            "fonts": [
+              "./assets/fonts/IBMPlexSansArabic-Regular.ttf",
+              "./assets/fonts/IBMPlexSansArabic-SemiBold.ttf",
+              "./assets/fonts/IBMPlexSansArabic-Bold.ttf"
+            ]
+          },
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "PlexArabic",
+                "fontDefinitions": [
+                  { "path": "./assets/fonts/IBMPlexSansArabic-Regular.ttf", "weight": 400 },
+                  { "path": "./assets/fonts/IBMPlexSansArabic-SemiBold.ttf", "weight": 600 },
+                  { "path": "./assets/fonts/IBMPlexSansArabic-Bold.ttf", "weight": 700 }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "locales": {
       "en": "./locales/en.json",

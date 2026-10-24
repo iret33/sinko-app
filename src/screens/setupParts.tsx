@@ -15,7 +15,7 @@ import type { Setup } from '../state/setup';
 import { createStore } from '../state/store';
 import { Busy, Button, Card, Notice, Text, Tick, Toast, space } from '../ui';
 
-export const EMPTY_VIEW = createStore<BoxView>({ model: null, banner: '', busy: false, catalog: null, domainMap: null, boxInfo: null, notice: null, loadedAt: 0 });
+export const EMPTY_VIEW = createStore<BoxView>({ model: null, banner: '', busy: false, action: null, outcome: null, catalog: null, domainMap: null, boxInfo: null, notice: null, loadedAt: 0 });
 
 /** The setup of the selected box, and its model, kept current. */
 export function useSetup(): { setup: Setup | null; view: BoxView } {

@@ -3,15 +3,25 @@
 A free app for parents that controls a [Sinko](https://github.com/iret33/sinko) box: the parental-controls page and scheduler on top
 of Pi-hole v6. This repository holds the app; Sinko itself is the source of truth for how a box behaves.
 
-So far it has the way in, the guided setup and the groundwork. The way in goes from "the app is opened for the first time" to
-"signed in": it finds the box on the home Wi-Fi (Bonjour, `sinko.local`, a scan of the Wi-Fi, or an address typed by hand), lets the
-parent choose the password of a new box or sign in, keeps the session (and, when asked, the password) on the phone, and speaks English
-and Arabic. The guided setup opens right after the password is chosen and stays on the main screen as the page's checklist until it is
-done: telling the router to use Sinko (with a live check that a device uses the box), setting Sinko on one device by hand (with "Check this
-device"), adding the first child's device, and the counter question. Under it: the logic ported from Sinko's page (`src/core`), the API client and its host rule (`src/api`), the data model and
-the sign-in (`src/state`), the strings (`src/i18n`), the design system (`src/ui`), the screens (`src/screens`) and a development box
-(`mock/`). Once signed in, the main screen shows the setup list, the children's devices, the box and, in a development build, its shared
-state.
+So far it has the way in, the guided setup, the main controls and the groundwork. The way in goes from "the app is opened for the first
+time" to "signed in": it finds the box on the home Wi-Fi (Bonjour, `sinko.local`, a scan of the Wi-Fi, or an address typed by hand), lets
+the parent choose the password of a new box or sign in, keeps the session (and, when asked, the password) on the phone, and speaks English
+and Arabic. The guided setup opens right after the password is chosen and stays on Home as the page's checklist until it is done: telling
+the router to use Sinko (with a live check that a device uses the box), setting Sinko on one device by hand (with "Check this device"),
+adding the first child's device, and the counter question.
+
+Signed in, the app has five native tabs. **Home**: the hero (a timer counting down on the box's clock with End now, the internet off at
+bedtime or by hand with Turn internet on, or children online with Turn internet off), the banners (the box's scheduler is silent; an update
+is ready, running or failed), the setup list, the quick modes (Homework, Free time, Offline break, with the timer sheet) and bedtime, which
+opens its own screen. **Apps**: every app by category, blocked or allowed with a tap, Allow all and Block all, and what the box learned.
+**Devices**: the children's devices, paused, resumed or removed. **Activity** and **My box** come with the next parts (My box has the box,
+what it learned, Setup help, the settings and Sign out until then). Every control does on the box exactly what the page does
+(`test/state/controls.test.ts`); unlike the page, the app never drops a tap while another action runs, and its bedtime form shows another
+phone's change after a save.
+
+Under it: the logic ported from Sinko's page (`src/core`), the API client and its host rule (`src/api`), the data model, the sign-in and the
+controls (`src/state`), the strings (`src/i18n`), the design system (`src/ui`: Sinko's colours, light and dark, IBM Plex Sans Arabic, SF
+Symbols and Material Symbols, haptics), the screens (`src/screens`) and a development box (`mock/`).
 
 ## What you need
 
@@ -40,7 +50,9 @@ mock does not do: Pi-hole's cookie, its two-factor answers, devices that asked j
 of updates, restarts and shut-downs, and more (see [MOCK-GAPS.md](MOCK-GAPS.md)). The password is `test`.
 
 - iOS Simulator: `127.0.0.1:8080`. Android emulator: `10.0.2.2:8080`. A development build lists the mock box on the find screen by itself.
-- Dev menu: <http://127.0.0.1:8080/__dev__/> in a browser on this computer.
+- Dev menu: <http://127.0.0.1:8080/__dev__/> in a browser on this computer. Among other things it ends a running timer and starts and
+  ends bedtime now (Clock and scheduler).
+- The parent page itself: <http://127.0.0.1:8080/> (Sinko's own `web/`), to compare with the app: both change the same box.
 - Options: `npm run mock -- --open` (no password set, for the claim screen), `-- --live` (demo traffic), `-- --update 3.2.0` (a newer
   version on offer), `-- --old-box` (no `/pb/box.json`), `-- --port 8090`, `-- --host 0.0.0.0` (lets a real phone on the Wi-Fi in).
 - The mock box does not announce itself. To see the app find a box by Bonjour, start it with `-- --host 0.0.0.0` and announce it from
@@ -75,12 +87,14 @@ npm start
 npm test
 ```
 
-- `test/core`: the ported logic, against Sinko's own fixtures (`test/fixtures`) and the cases of Sinko's own tests.
+- `test/core`: the ported logic, against Sinko's own fixtures (`test/fixtures`) and the cases of Sinko's own tests (`controls.test.ts`: the
+  rules, Homework in and outside bedtime, the timers and their snapshot, pausing and removing a device, bedtime's checks, the hero, the banners).
 - `test/api`: the API client, and the proof that it never stores or sends a cookie although the box sets one.
 - `test/state`: the model against the development box (it starts one per test file, so it needs `../sinko` and python3), the way in
   (`signin.test.ts`: claim, sign in and out, two-factor, the 429s, Keep me signed in across a restart), finding the box, the language, the
   guided setup (`setup.test.ts`: every step of the list against the box, setup.done written once, adding a device, "Check this device" on a box
-  whose clock is not the phone's) and the check's timing on its own (`deviceCheck.test.ts`).
+  whose clock is not the phone's), the check's timing on its own (`deviceCheck.test.ts`), every control of the main screens against the box
+  (`controls.test.ts`: the exact writes the page sends, the box ending a timer and starting bedtime) and the 30-second refresh (`refresh.test.ts`).
 - `test/i18n.test.ts`: both languages have the same words, every word a screen asks for exists, and the Local Network prompt.
 - `test/content.test.ts`: the router guides are bundled and up to date, and one is shown only once it is filled in.
 
@@ -122,14 +136,15 @@ npm run build-guides
 
 | Folder | What |
 |---|---|
-| `app/` | Routes (expo-router): `index.tsx` shows the screen of the way in that the connection is at, `settings.tsx` the settings, `setup/` the guided setup (the list, `router`, `by-hand`), `add-device.tsx` adding a child's device. |
+| `app/` | Routes (expo-router): `index.tsx` shows the screen of the way in that the connection is at; `(tabs)/` the five tabs once signed in (`home/` with `bedtime`, `apps/`, `devices/`, `activity/`, `box/`), `timer.tsx` the timer sheet, `settings.tsx` the settings, `setup/` the guided setup (the list, `router`, `by-hand`), `add-device.tsx` adding a child's device. |
 | `src/core` | Sinko's logic, ported from `web/pb-core.js`, `web/pb-box.js` and `web/app.js`. No React. Each function names its original. |
 | `src/api` | `call(method, path, options)`, the box's clock, `ApiError`, and the host rule (`hosts.ts`): only private IPv4 addresses. |
-| `src/state` | The model of a box (`load`, `run`, `putGroup`, `putClient`, `flushDns`, `writeState`), the list of boxes, the sessions, the way in (`connection.ts`, `auth.ts`), finding the box (`discovery.ts`, `native.ts`), what a box's version allows (`compat.ts`), the language (`language.ts`), the guided setup (`setup.ts`) and "Check this device" (`deviceCheck.ts`). |
+| `src/state` | The model of a box (`load`, `run`, `putGroup`, `putClient`, `flushDns`, `writeState`), the list of boxes, the sessions, the way in (`connection.ts`, `auth.ts`), finding the box (`discovery.ts`, `native.ts`), what a box's version allows (`compat.ts`), the language (`language.ts`), the guided setup (`setup.ts`), "Check this device" (`deviceCheck.ts`), the main screens' actions (`controls.ts`), the 30-second refresh (`refresh.ts`) and what each load is watched for (`watch.ts`: the scheduler silent, requests nobody picks up). |
 | `src/content` | The router guides (`routers/`, bundled into `routers/guides.ts` by `npm run build-guides`) and how they are read (`guide.ts`). |
-| `src/i18n` | The strings (`en.ts`, `ar.ts`: the page's, then the app's own) and `t()`. |
-| `src/ui` | Design tokens (Sinko's colours, light and dark) and the components. |
+| `src/i18n` | The strings (`en.ts`, `ar.ts`: the page's, then the app's own) and `t()`, the times, lists and day names in words (`format.ts`), and the Intl parts Hermes lacks (`intl.ts`: RelativeTimeFormat and ListFormat, English and Arabic). |
+| `src/ui` | Design tokens (Sinko's colours, light and dark, radii, the font), the components, the icons (SF Symbols on iOS, Material Symbols on Android) and the haptics. |
 | `src/screens` | The screens: find the box, the box does not answer, setup not finished, choose the password, sign in, signed in, settings, the guided setup, the router guide, Sinko on one device, adding a child's device. |
+| `assets/fonts` | IBM Plex Sans Arabic 400, 600 and 700, the page's font, as TrueType from IBM's release (`@ibm/plex-sans-arabic@1.1.0`), with its licence (`OFL.txt`, SIL Open Font License 1.1). Built into the app by expo-font (`app.json`). |
 | `modules/sinko-net` | The app's own native module (Expo Modules API): the IPv4 addresses a name resolves to, for the host rule. |
 | `locales/` | The Local Network prompt in English and Arabic (iOS). |
 | `mock/` | The development box. |

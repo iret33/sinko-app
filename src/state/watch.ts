@@ -1,0 +1,54 @@
+// What the main page works out each time it draws a fresh model, besides drawing it: whether the scheduler on the box is silent (Sinko
+// web/app.js render, line 1092: schedulerSilent), and the withdrawal of a request nobody picked up (renderUpdateBanner, line 1005:
+// PBBox.sweep). Here it happens after every load, whichever screen is open, once per box: My box uses the same watcher.
+import type { Client } from '../api/client';
+import { SchedulerWatch, StuckRequests, withdrawPower, withdrawUpdate } from '../core';
+import { t } from '../i18n';
+import type { BoxSession, BoxView } from './model';
+import { createStore, type Store } from './store';
+
+export interface BoxWatch {
+  /** The page's schedulerDown banner is shown. */
+  silent: Store<boolean>;
+  stuck: StuckRequests;
+  /** Starts watching the session's loads; returns stop(). */
+  start(): () => void;
+}
+
+export function createWatch(deps: { session: BoxSession; client: Client; now?: () => number }): BoxWatch {
+  const { session, client } = deps;
+  const now = deps.now || Date.now;
+  const silent = createStore(false);
+  const scheduler = new SchedulerWatch();
+  const stuck = new StuckRequests();
+
+  function drawn(v: BoxView): void {
+    const m = v.model;
+    if (!m) { silent.set(false); return; }
+    silent.set(scheduler.silent(m.state, v.boxInfo, client.clock.nowSec(), now(), client.clock.stepping()));
+    const up = stuck.stuckUpdate(m.state, now());
+    if (up) {
+      session.writeState(withdrawUpdate(up.marker)).then(() => {
+        stuck.withdrawn('update', up, true);
+        session.toast(t('boxUpdateStuck'), true);
+        return session.load().then(() => undefined, () => undefined);    // the banner goes back to "ready"
+      }, () => { stuck.withdrawn('update', up, false); });
+    }
+    const pw = stuck.stuckPower(m.state, now());
+    if (pw) session.writeState(withdrawPower(pw.marker)).then(() => stuck.withdrawn('power', pw, true), () => stuck.withdrawn('power', pw, false));
+  }
+
+  function start(): () => void {
+    let seen = -1;
+    const check = () => {
+      const v = session.view.get();
+      if (v.loadedAt === seen && v.model) return;          // the page draws once per load, not on every change of the view
+      seen = v.loadedAt;
+      drawn(v);
+    };
+    check();
+    return session.view.subscribe(check);
+  }
+
+  return { silent, stuck, start };
+}

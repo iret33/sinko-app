@@ -1,5 +1,6 @@
 // Times and addresses in words: the page's fmtAgo (Sinko web/app.js line 399), and keeping an address left to right inside Arabic.
-import { locale, t } from './index';
+import { boxWallTime, zoneInfo, type BoxInfo } from '../core/box';
+import { list, locale, t } from './index';
 
 /**
  * app.js fmtAgo (line 399): "Last online 5 minutes ago", or "Not seen yet". `epoch` and `nowSec` are seconds on the BOX's clock (the page
@@ -46,4 +47,46 @@ export function clockTime(ms: number): string {
 export function latinDigits(s: string): string {
   return s.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String((d.charCodeAt(0) & 0xf)))
     .replace(/\u066B/g, '.').replace(/\u066C/g, ',');
+}
+
+/** app.js fmtTime (line 391): a time of day, from seconds since 1970 (the page passes a Date). */
+export function fmtTime(epochSec: number): string {
+  return latinDigits(new Date(epochSec * 1000).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }));
+}
+
+/** app.js fmtHHMM (line 392): "21:00" as a time of day in the reader's way of writing it. */
+export function fmtHHMM(hhmm: string): string {
+  const d = new Date();
+  d.setHours(+hhmm.slice(0, 2), +hhmm.slice(3), 0, 0);
+  return latinDigits(d.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }));
+}
+
+/** app.js listText (line 1216): "A, B and C" in the current language. */
+export function listText(items: string[]): string {
+  try { return new Intl.ListFormat(locale(), { style: 'long', type: 'conjunction' }).format(items); } catch { return items.join(', '); }
+}
+
+/**
+ * The names of the days, Sunday (0) first as Sinko numbers them, from Intl in the current language: `short` for a chip, else the whole
+ * name. Without Intl's weekday names, the page's own (days, daysLong).
+ */
+export function weekdayNames(short: boolean): string[] {
+  try {
+    const f = new Intl.DateTimeFormat(locale(), { weekday: short ? 'short' : 'long', timeZone: 'UTC' });
+    const names = [0, 1, 2, 3, 4, 5, 6].map((d) => latinDigits(f.format(new Date(Date.UTC(2024, 0, 7 + d)))));     // 7 January 2024 was a Sunday
+    if (names.every((n) => n && !/\d/.test(n)) && new Set(names).size === 7) return names;
+  } catch { /* below */ }
+  return list(short ? 'days' : 'daysLong');
+}
+
+/**
+ * What the bedtime screen says next to its pickers when the box keeps another time than this phone (bedtime follows the box's wall clock,
+ * bin/sinko in_schedule), with the time on the box now; '' when it keeps the same, or nobody knows. `phoneOffsetMin` is minutes east of UTC.
+ */
+export function zoneNote(info: BoxInfo | null, phoneOffsetMin: number, nowSec: number, loc: string): string {
+  const z = zoneInfo(info, phoneOffsetMin);
+  const now = latinDigits(boxWallTime(info, nowSec, loc));
+  if (z.kind === 'utc') return phoneOffsetMin !== 0 && now ? t('bedBoxUtc', { t: ltr(now) }) : '';
+  if (z.kind === 'zone' && z.differs === true && now) return t('bedBoxClock', { z: ltr(z.label), t: ltr(now) });
+  return '';
 }

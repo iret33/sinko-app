@@ -141,6 +141,27 @@ export const appAr: Record<AppKey, string> = {
   checkPassed: '{n} يستخدم سينكو.',
   checkNotSeen: 'لم يصل إلى الصندوق شيء من {n}. تأكد من أن DNS فيه هو {ip} ولا شيء غيره، ومن أن «DNS الخاص» متوقف في أندرويد، ومن أنه متصل بشبكة Wi‑Fi في بيتك. ثم افحص مجددًا.',
   checkFailed: 'لم يذكر الصندوق عنوان هذا الهاتف. حاول مرة أخرى.',
+
+  tabHome: 'الرئيسية',
+  tabApps: 'التطبيقات',
+  tabDevices: 'الأجهزة',
+  tabActivity: 'النشاط',
+  activityLater: 'تظهر هنا الصورة الحية لإنترنت بيتك في إصدار قادم من التطبيق.',
+  boxLater: 'التحديثات وإعادة التشغيل والنسخ الاحتياطية وبقية «صندوقي» تظهر هنا في إصدار قادم من التطبيق. وإلى ذلك الحين تجدها في صفحة الصندوق.',
+  svcBlockHint: 'يحظره على أجهزة الأطفال',
+  svcAllowHint: 'يسمح به من جديد',
+  heroClockLabel: 'الوقت المتبقي: {t}',
+  timerLess: 'أقل بـ 5 دقائق',
+  timerMore: 'أكثر بـ 5 دقائق',
+  timerMinutesValue: '{n} دقيقة',
+  timerMinutesNone: 'لم تُكتب دقائق',
+  bedIsOff: 'غير مفعّل',
+  bedSummary: 'يتوقف عند {from}، ويعود عند {until}',
+  bedNights: 'الليالي: {d}',
+  bedEveryNight: 'كل ليلة',
+  bedBoxClock: 'هذه الأوقات بحسب ساعة الصندوق ({z})، وهاتفك مضبوط على منطقة زمنية أخرى. الساعة على الصندوق الآن {t}.',
+  bedBoxUtc: 'الصندوق مضبوط على التوقيت العالمي (UTC) وليس على وقتك المحلي، وهذه الأوقات تتبع ساعته. الساعة على الصندوق الآن {t}.',
+  bedUnsaved: 'لم يُحفظ بعد.',
 };
 
 export const ar: Record<string, unknown> = { ...(sinko.ar as Record<string, unknown>), ...appAr };

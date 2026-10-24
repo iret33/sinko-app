@@ -8,7 +8,8 @@ import { ar, appAr } from '../src/i18n/ar';
 import { appEn, en } from '../src/i18n/en';
 import strings from '../src/i18n/sinko-strings.json';
 import { getLang, guessLang, list, setLang, t } from '../src/i18n';
-import { fmtAgo, isolate, latinDigits, ltr } from '../src/i18n/format';
+import { fmtAgo, fmtHHMM, isolate, latinDigits, listText, ltr, weekdayNames, zoneNote } from '../src/i18n/format';
+import { parseBoxInfo } from '../src/core';
 import { PROBLEM_TEXT } from '../src/state/auth';
 
 const S = strings as unknown as { en: Record<string, unknown>; ar: Record<string, unknown> };
@@ -98,4 +99,33 @@ test('numbers and addresses in Arabic: Latin digits whatever the engine writes, 
   setLang('en');
   assert.equal(fmtAgo(0, 1800000000), 'Not seen yet');
   assert.equal(fmtAgo(1800000000 - 120, 1800000000), 'Last online 2 minutes ago', 'on the box\'s clock (app.js fmtAgo)');
+});
+
+test('the names of the nights come from Intl in the current language, Sunday first (Sinko numbers the days 0 = Sunday)', () => {
+  setLang('en');
+  assert.deepEqual(weekdayNames(true), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+  assert.equal(weekdayNames(false)[4], 'Thursday');
+  setLang('ar');
+  const ar = weekdayNames(false);
+  assert.equal(ar.length, 7);
+  assert.match(ar[0], /الأحد/);
+  assert.match(ar[5], /الجمعة/);
+  assert.ok(!ar.some((n) => /[0-9٠-٩]/.test(n)));
+  setLang('en');
+  assert.equal(listText(['Sun', 'Thu']), 'Sun and Thu');
+  assert.match(fmtHHMM('06:00'), /^0?6:00$/, 'en-GB, as the page (with or without the 0, as the engine writes it)');
+});
+
+test('bedtime says when the box keeps another time than the phone, with the time on the box', () => {
+  setLang('en');
+  const bahrain = parseBoxInfo({ v: 1, tz: 'Asia/Bahrain', utcOffset: '+03:00', at: 1 });
+  const at = Date.UTC(2026, 9, 23, 18, 5) / 1000;          // 21:05 in Bahrain
+  assert.equal(zoneNote(bahrain, 180, at, 'en-GB'), '', 'the same offset: nothing to say');
+  assert.equal(zoneNote(bahrain, 60, at, 'en-GB'),
+    'These times are on the box’s clock (⁦Asia/Bahrain, UTC+03:00⁩), and this phone is set to another time zone. On the box it is ⁦21:05⁩ now.');
+  const utc = parseBoxInfo({ v: 1, tz: 'Etc/UTC', utcOffset: '+00:00', at: 1 });
+  assert.match(zoneNote(utc, 180, at, 'en-GB'), /universal time \(UTC\).*⁦18:05⁩/);
+  assert.equal(zoneNote(utc, 0, at, 'en-GB'), '', 'a phone on UTC');
+  assert.equal(zoneNote(parseBoxInfo({ v: 1, tz: 'Asia/Bahrain', at: 1 }), 60, at, 'en-GB'), '', 'no offset: not known whether it differs');
+  assert.equal(zoneNote(null, 60, at, 'en-GB'), '', 'an older box');
 });

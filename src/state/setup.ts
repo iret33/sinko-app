@@ -28,9 +28,9 @@ export interface Setup {
   /** The live router check runs while at least one screen holds it. Returns release(). */
   followRouter(): () => void;
   /** app.js answerCounter (line 1073): Yes or Not now to the counter question. */
-  answerCounter(yes: boolean): Promise<void>;
+  answerCounter(yes: boolean): Promise<boolean>;
   /** app.js hideSetup (line 1076): "Hide this list". */
-  hide(): Promise<void>;
+  hide(): Promise<boolean>;
   /** app.js submitDevice (line 969): makes `addr` a child's device named `name`. */
   addDevice(addr: string, name: string): Promise<void>;
 }
@@ -120,11 +120,11 @@ export function createSetup(deps: SetupDeps): Setup {
     };
   }
 
-  function answerCounter(yes: boolean): Promise<void> {
+  function answerCounter(yes: boolean): Promise<boolean> {
     return session.run(() => session.writeState((st) => { st.telemetry = { on: yes }; }), t(yes ? 'boxCounterOnToast' : 'setupLaterToast'));
   }
 
-  function hide(): Promise<void> {
+  function hide(): Promise<boolean> {
     return session.run(() => session.writeState((st) => { st.setup.done = true; }));
   }
 

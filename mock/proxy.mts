@@ -267,6 +267,18 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
       case '/__dev__/tick':
         await scheduler.tick();
         return send(200, { ok: true, log: scheduler.log.slice(-5) });
+      case '/__dev__/timer/end': {
+        // The running timer is over now: the box ends it on the pass that follows, as when its time runs out.
+        const ended = await scheduler.endTimer();
+        return send(200, { ok: true, ended, log: scheduler.log.slice(-5) });
+      }
+      case '/__dev__/bedtime':
+        // { now: 'on' | 'off' | 'clock' }: bedtime starts or ends now (as if the box's clock were inside or outside the window), or follows
+        // the clock and the schedule again; then a pass, so the box acts on it at once.
+        if (b.now !== 'on' && b.now !== 'off' && b.now !== 'clock') return send(400, { error: 'now is on, off or clock' });
+        config.bedtime = b.now;
+        await scheduler.tick();
+        return send(200, { ok: true, bedtime: config.bedtime, log: scheduler.log.slice(-5) });
       case '/__dev__/reset-counters':
         cookieRequests = 0; cookieLog.length = 0; boxFileRequests = 0; boxFileFresh = 0;
         return send(200, { ok: true });

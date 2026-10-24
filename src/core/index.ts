@@ -9,3 +9,5 @@ export * from './groups';
 export * from './addresses';
 export * from './setup';
 export * from './devices';
+export * from './controls';
+export * from './sweep';

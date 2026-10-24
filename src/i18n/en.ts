@@ -153,6 +153,28 @@ export const appEn = {
   checkPassed: '{n} uses Sinko.',
   checkNotSeen: 'The box has not heard from {n}. Check that its DNS is {ip} and nothing else, that Private DNS is off on Android, and that it is on your home Wi‑Fi. Then check again.',
   checkFailed: 'The box did not say which address this phone has. Try again.',
+
+  // ---- the tabs, and the main screens (the page's main view, split into tabs)
+  tabHome: 'Home',
+  tabApps: 'Apps',
+  tabDevices: 'Devices',
+  tabActivity: 'Activity',
+  activityLater: 'The live picture of your home’s internet comes here in a later version of the app.',
+  boxLater: 'Updates, restarts, backups and the rest of My box come here in a later version of the app. Until then they are on the box’s page.',
+  svcBlockHint: 'Blocks it on children’s devices',
+  svcAllowHint: 'Allows it again',
+  heroClockLabel: 'Time left: {t}',
+  timerLess: '5 minutes less',
+  timerMore: '5 minutes more',
+  timerMinutesValue: '{n} minutes',
+  timerMinutesNone: 'No minutes entered',
+  bedIsOff: 'Not switched on',
+  bedSummary: 'Off at {from}, on at {until}',
+  bedNights: 'Nights: {d}',
+  bedEveryNight: 'Every night',
+  bedBoxClock: 'These times are on the box’s clock ({z}), and this phone is set to another time zone. On the box it is {t} now.',
+  bedBoxUtc: 'The box is set to universal time (UTC), not to your local time, and these times follow its clock. On the box it is {t} now.',
+  bedUnsaved: 'Not saved yet.',
 } as const;
 
 export type AppKey = keyof typeof appEn;

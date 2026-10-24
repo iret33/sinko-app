@@ -122,6 +122,12 @@
       <button data-post="/__dev__/heartbeat" data-body='{"ageSec":1500}'>25 min late</button>
     </div>
     <div class="row"><button class="go" data-post="/__dev__/tick" data-body="{}">Run a scheduler pass now</button><button data-post="/__dev__/reset-counters" data-body="{}">Reset counters</button></div>
+    <div class="row"><label>Timer</label><button data-post="/__dev__/timer/end" data-body="{}">End the timer now</button></div>
+    <div class="row"><label>Bedtime</label>
+      <button data-post="/__dev__/bedtime" data-body='{"now":"on"}'>Start bedtime now</button>
+      <button data-post="/__dev__/bedtime" data-body='{"now":"off"}'>End bedtime now</button>
+      <button data-post="/__dev__/bedtime" data-body='{"now":"clock"}'>Follow the clock</button>
+    </div>
   </section>
   <section style="grid-column: 1 / -1">
     <h2>Status</h2>

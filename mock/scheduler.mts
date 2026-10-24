@@ -26,6 +26,11 @@ export interface SchedulerConfig {
     outageSeconds: number;
   };
   check: { offline: boolean; seconds: number };
+  /**
+   * Whether it is bedtime: as the box's wall clock and the stored schedule say (clock), or as if the clock were inside the bedtime window
+   * (on) or outside it (off), whatever the schedule. The dev menu's "Start bedtime now" and "End bedtime now".
+   */
+  bedtime: 'clock' | 'on' | 'off';
   power: {
     /** act | ignore (the request is never picked up: the page says the box did not react). */
     outcome: 'act' | 'ignore';
@@ -40,6 +45,7 @@ export function defaultConfig(): SchedulerConfig {
     pickupSeconds: 1, tickSeconds: 5, latest: null, notes: null,
     update: { outcome: 'ok', rolledBack: true, error: 'The download did not match its checksum.', runSeconds: 4, outageSeconds: 0 },
     check: { offline: false, seconds: 1 },
+    bedtime: 'clock',
     power: { outcome: 'act', restartSeconds: 25, endSessions: false },
   };
 }
@@ -251,6 +257,19 @@ export class Scheduler {
     if (changed) await this.admin.call('POST', '/api/action/restartdns');
   }
 
+  /** The dev menu's "End the timer now": the stored timer's time is up (as if it had run out), then a pass ends it as the box does. */
+  async endTimer(): Promise<boolean> {
+    let had = false;
+    await this.serial(() => this.editState((st) => {
+      const tm = asTimer(st.timer);
+      if (!tm || !isDict(st.timer)) return;
+      had = true;
+      st.timer.until = Math.floor(this.box.now()) - 1;
+    }));
+    if (had) await this.tick();
+    return had;
+  }
+
   /** bin/sinko Controller.tick: one pass over bedtime and the timer. */
   tick(): Promise<void> {
     return this.serial(async () => {
@@ -261,7 +280,7 @@ export class Scheduler {
       const blocked: Record<string, boolean> = {};
       for (const id of this.services) blocked[id] = !!(groups['pb-svc-' + id] && groups['pb-svc-' + id].enabled);
       const epoch = this.box.now(), { day, minute } = this.wall();
-      const window = inSchedule(st.schedule, day, minute);
+      const window = this.config.bedtime === 'clock' ? inSchedule(st.schedule, day, minute) : this.config.bedtime === 'on';
       let timer = asTimer(st.timer);
       const timerSeen = stable(timer);
       let scheduleActive = truthy(st.scheduleActive);

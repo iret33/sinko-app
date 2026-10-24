@@ -35,12 +35,19 @@ export interface Model {
 /** A message the page would show as a toast. The view has it for as long as the page shows it. */
 export interface Notice { text: string; error: boolean; at: number }
 
+/** How an action of run() ended: `key` as it was given, `at` phone time (ms). */
+export interface Outcome { key: string | null; ok: boolean; at: number }
+
 /** What the screens read. A new object whenever anything in it changes. */
 export interface BoxView {
   model: Model | null;
   /** The page's banner: "Setup is not finished on this box" when Sinko's groups are missing (app.js line 725). */
   banner: string;
   busy: boolean;
+  /** The control the running action was started from (run's `key`), so the screen shows its progress there; null when none says. */
+  action: string | null;
+  /** How the last action ended, when it ended (before the cache is cleared and the model loaded again): the screens' haptic. */
+  outcome: Outcome | null;
   catalog: Catalog | null;
   /** pb/domains.json: domain -> app id, for the live picture. */
   domainMap: Record<string, string> | null;
@@ -54,7 +61,11 @@ export interface BoxView {
 export interface BoxSession {
   view: Store<BoxView>;
   load(): Promise<Model | null>;
-  run(fn: () => unknown, okMsg?: string | (() => string)): Promise<void>;
+  /**
+   * One action at a time (app.js run). `key` names the control it was started from (the view's `action` while it runs). Resolves true when
+   * `fn` worked, false when it failed or another action was running.
+   */
+  run(fn: () => unknown, okMsg?: string | (() => string), key?: string): Promise<boolean>;
   putGroup(g: Group, enabled: boolean): Promise<void>;
   putClient(c: ClientRow, groups: number[]): Promise<void>;
   flushDns(): Promise<void>;
@@ -83,7 +94,7 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
   const opts = options || {};
   const now = opts.now || Date.now;
   const call = client.call;
-  const view = createStore<BoxView>({ model: null, banner: '', busy: false, catalog: null, domainMap: null, boxInfo: null, notice: null, loadedAt: 0 });
+  const view = createStore<BoxView>({ model: null, banner: '', busy: false, action: null, outcome: null, catalog: null, domainMap: null, boxInfo: null, notice: null, loadedAt: 0 });
   const patch = (p: Partial<BoxView>) => view.update((v) => ({ ...v, ...p }));
   // The page's globals.
   let M: Model | null = null;
@@ -212,18 +223,24 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
     });
   }
 
-  /** app.js run (line 793): one action at a time, a message when it worked or failed, the cache cleared, then the model again. */
-  function run(fn: () => unknown, okMsg?: string | (() => string)): Promise<void> {
-    if (busy) return Promise.resolve();
-    busy = true; patch({ busy: true });
+  /**
+   * app.js run (line 793): one action at a time, a message when it worked or failed, the cache cleared, then the model again. The page drops
+   * a tap that comes while an action runs; the screens here disable every control meanwhile (the view's `busy`), so none is dropped unseen.
+   */
+  function run(fn: () => unknown, okMsg?: string | (() => string), key?: string): Promise<boolean> {
+    if (busy) return Promise.resolve(false);
+    busy = true; patch({ busy: true, action: key || null });
+    let ok = false;
     return Promise.resolve().then(fn)
-      .then(() => { if (okMsg) toast(typeof okMsg === 'function' ? okMsg() : okMsg, false); })
+      .then(() => { ok = true; if (okMsg) toast(typeof okMsg === 'function' ? okMsg() : okMsg, false); })
       .catch((e: unknown) => {
         const err = e as { status?: number; message?: string } | null | undefined;
         if (err && err.status !== 401) toast(t('failed', { e: err.message || String(e) }), true);
       })
+      .then(() => { patch({ outcome: { key: key || null, ok, at: now() } }); })
       .then(flushDns)
-      .then(() => { busy = false; patch({ busy: false }); return load().then(() => {}, () => {}); });
+      .then(() => { busy = false; patch({ busy: false, action: null }); return load().then(() => {}, () => {}); })
+      .then(() => ok);
   }
 
   return { view, load, run, putGroup, putClient, flushDns, writeState, model: () => M, toast: (text, error) => toast(text, !!error),

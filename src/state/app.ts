@@ -11,6 +11,7 @@ import { lookupIpv4 } from '../../modules/sinko-net';
 import { createHostGuard, isDevBuild, setDefaultLookup } from '../api';
 import { createBoxesStore } from './boxes';
 import { createConnection } from './connection';
+import { createControls, type Controls } from './controls';
 import { createDeviceCheck, type DeviceCheck } from './deviceCheck';
 import { createDiscovery } from './discovery';
 import { createLanguage } from './language';
@@ -18,6 +19,7 @@ import type { BoxSession } from './model';
 import { bonjour, localNetworkAccess, MOCK_HOST, network } from './native';
 import { createSessions } from './session';
 import { createSetup, type Setup } from './setup';
+import { createWatch, type BoxWatch } from './watch';
 
 setDefaultLookup(lookupIpv4);
 
@@ -53,6 +55,26 @@ export function currentSetup(): Setup | null {
   let s = setups.get(session);
   if (!s) { s = createSetup({ session, client, address: () => connection.address(), appState: AppState }); setups.set(session, s); }
   return s;
+}
+
+const controls = new WeakMap<BoxSession, Controls>();
+/** The main page's actions on the selected box (one per box session); null when no box is selected. */
+export function currentControls(): Controls | null {
+  const { session, client } = connection.current.get();
+  if (!session || !client) return null;
+  let c = controls.get(session);
+  if (!c) { c = createControls(session, client); controls.set(session, c); }
+  return c;
+}
+
+const watches = new WeakMap<BoxSession, BoxWatch>();
+/** What the selected box's loads are watched for (the scheduler silent, requests nobody picks up); null when no box is selected. */
+export function currentWatch(): BoxWatch | null {
+  const { session, client } = connection.current.get();
+  if (!session || !client) return null;
+  let w = watches.get(session);
+  if (!w) { w = createWatch({ session, client }); watches.set(session, w); }
+  return w;
 }
 
 /** A "Check this device" for the selected box. */
