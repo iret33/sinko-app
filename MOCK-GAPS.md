@@ -48,6 +48,8 @@ A dev menu with buttons for all of this is at `http://127.0.0.1:8080/__dev__/`.
   and the mock's rebuild takes no time.
 - No ETag or `304` on files, no Content-Security-Policy header (the mock has them only behind switches that have no HTTP endpoint).
 - No Pi-hole web interface: `/admin/` (which My box's Advanced opens in the in-app browser) answers `404`.
+- Not GitHub: the update alert asks `api.github.com` for the latest release while the app is not signed in. The tests pass a fake answer
+  (`test/state/alerts.test.ts`); a development build asks the real GitHub.
 - The skewed clock moves only the `Date` header, box.json, the scheduler and what the dev endpoints write (`devices/touch`, `queries/add`): the
   mock's own `lastQuery` times, its own query log, `/api/history` and the uptime stay on this computer's clock.
 

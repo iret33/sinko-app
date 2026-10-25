@@ -9,6 +9,7 @@ import { AppState, I18nManager } from 'react-native';
 
 import { lookupIpv4 } from '../../modules/sinko-net';
 import { createHostGuard, isDevBuild, setDefaultLookup } from '../api';
+import { createAlertSettings } from './alerts';
 import { createBoxesStore } from './boxes';
 import { createConnection } from './connection';
 import { createControls, type Controls } from './controls';
@@ -16,6 +17,7 @@ import { createDeviceCheck, type DeviceCheck } from './deviceCheck';
 import { createDiscovery } from './discovery';
 import { createLanguage } from './language';
 import { phoneFiles } from './files';
+import { createIntents } from './intents';
 import { createLive, type Live } from './live';
 import type { BoxSession } from './model';
 import { createMyBox, type MyBox } from './myBox';
@@ -40,6 +42,10 @@ export const language = createLanguage({
   },
   reload: () => reloadAppAsync('language'),
 });
+/** Which alerts are on (src/state/background.ts does the rest). */
+export const alertSettings = createAlertSettings(AsyncStorage);
+/** What the app was opened for from outside: the widgets' links and the alerts' taps (app/+native-intent.tsx). */
+export const intents = createIntents();
 
 /** A new search (the find screen makes one each time it opens). */
 export function newDiscovery() {

@@ -25,14 +25,30 @@ updates at night, every phase from "starting" to "updated" or "did not work", wi
 20 s, a late start at 90 s, a request nobody takes withdrawn after 6 minutes, "may have stopped" after 15), how the box is doing (read
 every 15 s), what it learned, its addresses with Copy, the parent password (two-factor included), backup through the share sheet and
 restore from a file (with the page's safety copy), restart and shut down (each asked first, with the red button), the counter, and
-About; then the language, Keep me signed in, Setup help, Pi-hole's own page (Advanced), another box and Sign out. It reads the box only
-while it is in front. Every control does on the box exactly what the page does
+About; then the language, Keep me signed in, Alerts, Setup help, Pi-hole's own page (Advanced), another box and Sign out. It reads the box
+only while it is in front. Every control does on the box exactly what the page does
 (`test/state/controls.test.ts`); unlike the page, the app never drops a tap while another action runs, and its bedtime form shows another
 phone's change after a save.
 
+**Widgets** (expo-widgets, iOS and Android). Small: the status line (Internet on, Internet off, Bedtime until 06:00, Free time until 18:30)
+and the box's name; a tap opens Home. Medium: the status, how many lookups were stopped today, and one button, Turn internet off or Turn
+internet on (Open Sinko while a timer runs), which opens the app with `sinko://internet/off` or `/on`: the app switches at once and Home
+offers Undo for 5 seconds. iOS's Lock Screen (rectangular and inline): the status line. They never show a child's or a device's name. Every
+load, every action and the background check give them fresh props; on iOS a timeline also redraws them when a timer ends and bedtime starts
+or ends, and half an hour after the props were true they say "as of 14:05". Android has no timelines: its widgets work out what to say when
+they are drawn, and the background check redraws them.
+
+**Alerts** (My box, Alerts; local notifications only, each off until switched on, the permission asked then): the box stops answering (and
+answers again), the box needs attention (box.json's heartbeat late in two looks 20 minutes apart, never during an update or right after the
+box's clock jumped), a new version of Sinko, and a new device on the Wi-Fi (with the way to add it as a child's device). The phone looks in
+the background (expo-background-task: every 15 minutes at the soonest, when the system allows) and as the app opens, for at most 10 seconds
+and a handful of requests, and only while it is in the box's /24. A session the look opens (Keep me signed in, only for a new device and only
+when no stored session is valid) is closed before it ends. Nothing leaves the home network but the update alert's question to GitHub
+(`api.github.com`, only while not signed in, at most every 6 hours): the store's privacy label can say "Data Not Collected".
+
 Under it: the logic ported from Sinko's page (`src/core`), the API client and its host rule (`src/api`), the data model, the sign-in and the
 controls (`src/state`), the strings (`src/i18n`), the design system (`src/ui`: Sinko's colours, light and dark, IBM Plex Sans Arabic, SF
-Symbols and Material Symbols, haptics), the screens (`src/screens`) and a development box (`mock/`).
+Symbols and Material Symbols, haptics), the screens (`src/screens`), the widgets (`src/widgets`) and a development box (`mock/`).
 
 ## What you need
 
@@ -85,12 +101,20 @@ npm run android
 
 Each builds the native project (`ios/` and `android/` are generated and not kept in git), installs it on the simulator or emulator and
 starts the JavaScript server. The native code includes react-native-zeroconf (Bonjour; on Android it also compiles mDNSResponder with the
-NDK, so the first Android build takes a while) and the app's own module in `modules/sinko-net`. Later, when only JavaScript changed,
-starting the server is enough:
+NDK, so the first Android build takes a while), the app's own module in `modules/sinko-net`, the widgets (an iOS widget extension,
+`ExpoWidgetsTarget`, sharing the App Group `group.bh.ioai.sinko` with the app; Android's providers, written over by
+`plugins/with-widget-links.js` so a widget's button can open the app), local notifications and the background task. On a real iPhone the App
+Group needs a signing team whose profiles carry it. Later, when only JavaScript changed, starting the server is enough:
 
 ```bash
 npm start
 ```
+
+The background check can be run at once in a development build on a real phone (the iOS Simulator has no background tasks). On an
+iPhone: My box, Alerts, then `triggerTaskWorkerForTestingAsync()` at the bottom (`check()` there runs the same look in the app, and shows what
+it did). On Android the task does not run while the app is in front, so put the app in the background and force its job: the one with a
+`CONNECTIVITY` constraint in `adb shell dumpsys jobscheduler bh.ioai.sinko`, run with `adb shell cmd jobscheduler run -f bh.ioai.sinko
+<job id>` (the id changes after every run). For the mock box to answer a real phone, start it with `npm run mock -- --host 0.0.0.0`.
 
 ## Tests and checks
 
@@ -108,6 +132,11 @@ npm test
   (`controls.test.ts`: the exact writes the page sends, the box ending a timer and starting bedtime), the 30-second refresh (`refresh.test.ts`),
   and My box: against a fake box (`myBox.test.ts`: what a restore sends and says, every two-factor answer to the password check, when
   the box is read) and against the development box (`myBoxBox.test.ts`: Update now to the end, a check while offline, a restart, backups).
+- `test/state/snapshot.test.ts`: the widgets' props (the hero's line and button, the box's own changes in the next day as its scheduler
+  plays them, "as of", the timeline), and the widgets' own code run on a fake widget runtime, saying the same at every moment;
+  `widgetFeed.test.ts`: every load and action feeds the widgets; `intents.test.ts`: the sinko:// links and Undo; `alerts.test.ts`: each alert's
+  decision on a fake clock, then whole looks against the development box (fired once, cleared when over, nothing away from home, a session
+  opened only when needed and closed again, the 10-second budget).
 - `test/core/flows.test.ts`: what My box waits for, every way an update, a check, a restart and a shut-down can go, on a fake clock.
 - `test/i18n.test.ts`: both languages have the same words, every word a screen asks for exists, and the Local Network prompt.
 - `test/content.test.ts`: the router guides are bundled and up to date, and one is shown only once it is filled in.
@@ -150,10 +179,12 @@ npm run build-guides
 
 | Folder | What |
 |---|---|
-| `app/` | Routes (expo-router): `index.tsx` shows the screen of the way in that the connection is at; `(tabs)/` the five tabs once signed in (`home/` with `bedtime`, `apps/`, `devices/`, `activity/`, `box/`), `timer.tsx` the timer sheet, `live-detail.tsx` the live picture's detail sheet, `setup/` the guided setup (the list, `router`, `by-hand`), `add-device.tsx` adding a child's device. |
+| `app/` | Routes (expo-router): `index.tsx` shows the screen of the way in that the connection is at; `(tabs)/` the five tabs once signed in (`home/` with `bedtime`, `apps/`, `devices/`, `activity/`, `box/` with `alerts`), `timer.tsx` the timer sheet, `+native-intent.tsx` the sinko:// links, `live-detail.tsx` the live picture's detail sheet, `setup/` the guided setup (the list, `router`, `by-hand`), `add-device.tsx` adding a child's device. |
 | `src/core` | Sinko's logic, ported from `web/pb-core.js`, `web/pb-box.js` and `web/app.js`. No React. Each function names its original. |
 | `src/api` | `call(method, path, options)`, the box's clock, `ApiError`, and the host rule (`hosts.ts`): only private IPv4 addresses. |
-| `src/state` | The model of a box (`load`, `run`, `putGroup`, `putClient`, `flushDns`, `writeState`), the list of boxes, the sessions, the way in (`connection.ts`, `auth.ts`), finding the box (`discovery.ts`, `native.ts`), what a box's version allows (`compat.ts`), the language (`language.ts`), the guided setup (`setup.ts`), "Check this device" (`deviceCheck.ts`), the main screens' actions (`controls.ts`), the 30-second refresh (`refresh.ts`), what each load is watched for (`watch.ts`: the scheduler silent, requests nobody picks up), the live picture (`live.ts`) and My box (`myBox.ts`, with the phone's side of backups in `files.ts`). |
+| `src/state` | The model of a box (`load`, `run`, `putGroup`, `putClient`, `flushDns`, `writeState`), the list of boxes, the sessions, the way in (`connection.ts`, `auth.ts`), finding the box (`discovery.ts`, `native.ts`), what a box's version allows (`compat.ts`), the language (`language.ts`), the guided setup (`setup.ts`), "Check this device" (`deviceCheck.ts`), the main screens' actions (`controls.ts`), the 30-second refresh (`refresh.ts`), what each load is watched for (`watch.ts`: the scheduler silent, requests nobody picks up), the live picture (`live.ts`), My box (`myBox.ts`, with the phone's side of backups in `files.ts`), the widgets' props (`snapshot.ts`, fed by `widgetFeed.ts`), links from outside (`intents.ts`, taken by `app/+native-intent.tsx`) and the alerts (`alerts.ts`, with the phone's side, notifications and the background task, in `background.ts`). |
+| `src/widgets` | The widgets (expo-widgets): `layouts.ios.tsx` (SwiftUI) and `layouts.android.tsx` (Glance), each one function that runs in the widget's own runtime, and `index.ts`, which gives them their props. |
+| `plugins/` | The app's own config plugin: `with-widget-links.js` (Android widgets' buttons open sinko:// links). |
 | `src/content` | The router guides (`routers/`, bundled into `routers/guides.ts` by `npm run build-guides`) and how they are read (`guide.ts`). |
 | `src/i18n` | The strings (`en.ts`, `ar.ts`: the page's, then the app's own) and `t()`, the times, lists and day names in words (`format.ts`), and the Intl parts Hermes lacks (`intl.ts`: RelativeTimeFormat, ListFormat and NumberFormat's units, English and Arabic). |
 | `src/ui` | Design tokens (Sinko's colours, light and dark, radii, the font), the components, the icons (SF Symbols on iOS, Material Symbols on Android) and the haptics. |

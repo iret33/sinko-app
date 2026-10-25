@@ -85,6 +85,7 @@ export const appEn = {
   signInSection: 'Signing in',
   done: 'Done',
   devState: 'Shared state (development build)',
+  devAlerts: 'The check (development build)',
 
   // ---- the guided setup (the page's setup list, which points to "Setup help at the bottom of this page")
   setupLead: 'A few steps, and the rules work on your children’s devices. This list stays on the main screen until every step is done.',
@@ -187,6 +188,42 @@ export const appEn = {
   // ---- the live picture (the page's live card, as the Activity tab and a card on Home)
   liveCardHint: 'Opens Activity',
   liveWhyHint: 'Shows what this means',
+
+  // ---- the widgets (Home Screen and Lock Screen): no child's or device's name, ever
+  widgetOn: 'Internet on',
+  widgetOff: 'Internet off',
+  widgetBedtime: 'Bedtime until {t}',
+  widgetFree: 'Free time until {t}',
+  widgetBreak: 'Offline break until {t}',
+  widgetNone: 'Open Sinko to see your home',
+  widgetStopped: 'Stopped today',
+  widgetAsOf: 'as of {t}',
+  widgetOpen: 'Open Sinko',
+  undo: 'Undo',
+
+  // ---- alerts (local notifications, from the phone's own checks of the box)
+  alertsTitle: 'Alerts',
+  alertsCardOff: 'All off',
+  alertsCardOn: '{n} on',
+  alertsLead: 'Sinko can tell you when something at home needs you. Each alert stays off until you switch it on.',
+  alertsBestEffort: 'Alerts are best effort and can arrive late. The phone decides when the app may look at the box, often not more than every half hour, and sometimes only at night. The app looks only while this phone is on the same Wi‑Fi as the box, so you are not told the box is offline while you are out.',
+  alertOffline: 'The box stops answering',
+  alertOfflineNote: 'And once more when it answers again.',
+  alertAttention: 'The box needs attention',
+  alertAttentionNote: 'When the timer on the box stops running, timers and bedtime stop switching by themselves.',
+  alertUpdate: 'A new version of Sinko',
+  alertUpdateNote: 'While the app is not signed in, it asks GitHub (api.github.com) which version is the latest. Nothing about your family goes with that question.',
+  alertDevice: 'A new device joins your Wi‑Fi',
+  alertDeviceNote: 'Needs Keep me signed in, or a session that is still open. A session the check opens itself, it closes again.',
+  alertsDenied: 'Notifications are off for Sinko. Switch them on in Settings to get alerts.',
+  alertsRestricted: 'This phone does not let apps look at anything in the background, so alerts cannot work. Check Background App Refresh (iPhone) or the battery settings for Sinko (Android).',
+  ntfOfflineBody: 'Your Sinko box has not answered on the home Wi‑Fi for a while. Check that it is plugged in and connected to the router.',
+  ntfBackTitle: 'The box answers again',
+  ntfBackBody: 'Your Sinko box is back on the home Wi‑Fi.',
+  ntfAttentionTitle: 'The box needs attention',
+  ntfUpdateBody: 'Open My box to update.',
+  ntfDeviceTitle: 'New device on your Wi‑Fi',
+  ntfDeviceBody: '{n} joined your Wi‑Fi. Add it as a child’s device?',
 } as const;
 
 export type AppKey = keyof typeof appEn;

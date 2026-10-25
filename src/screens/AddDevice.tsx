@@ -1,8 +1,8 @@
 // The page's add sheet (Sinko web/index.html #addDialog; app.js openAdd line 912, renderPicker line 919, pick line 951, addDevice line 958):
 // pick one of the devices the box has seen, or type its address, give it a name, and add it (src/state/setup.ts addDevice). Opened from the
 // setup list and from Home. Unlike the page, it reads the box again when it opens, and on "Look again", so a device that joined the Wi-Fi
-// a moment ago is in the list.
-import { router } from 'expo-router';
+// a moment ago is in the list. An alert about a new device opens it with that device chosen.
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 
@@ -18,7 +18,10 @@ export const NAME_MAX = 40;
 
 export function AddDevice() {
   const { setup, view } = useSetup();
-  const [picked, setPicked] = useState<string | null>(null);
+  // An alert's "Add it as a child's device?" opens this with the device chosen (sinko://add-device?addr=…).
+  const params = useLocalSearchParams<{ addr?: string }>();
+  const asked = typeof params.addr === 'string' ? normalizeAddr(params.addr) : null;
+  const [picked, setPicked] = useState<string | null>(asked);
   const [typed, setTyped] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState('');
@@ -34,7 +37,10 @@ export function AddDevice() {
     if (!session) return Promise.resolve();
     return session.load().catch(() => null).then((m) => {
       setLoading(false);
-      if (m && !pickerEntries(m, serverNowSec()).length) setManual(true);
+      const list = m ? pickerEntries(m, serverNowSec()) : [];
+      if (m && !list.length) setManual(true);
+      const chosen = asked ? list.filter((e) => e.addr.toLowerCase() === asked.toLowerCase())[0] : undefined;
+      if (chosen) { setPicked(chosen.addr); setName((n) => n || chosen.name); }
     });
   }
   useEffect(() => { void reload(); }, [session]);   // eslint-disable-line react-hooks/exhaustive-deps

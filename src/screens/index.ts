@@ -4,6 +4,7 @@
 export { Checking, Starting } from './common';
 export { Activity } from './Activity';
 export { AddDevice } from './AddDevice';
+export { Alerts } from './Alerts';
 export { Apps } from './Apps';
 export { Bedtime } from './Bedtime';
 export { ByHand } from './ByHand';

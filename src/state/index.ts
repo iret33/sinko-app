@@ -16,3 +16,7 @@ export * from './refresh';
 export * from './watch';
 export * from './live';
 export * from './myBox';
+export * from './snapshot';
+export * from './widgetFeed';
+export * from './intents';
+export * from './alerts';

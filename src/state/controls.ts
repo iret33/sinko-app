@@ -31,8 +31,11 @@ export interface Controls {
   toggleService(id: string): Promise<boolean>;
   setAll(blocked: boolean): Promise<boolean>;
   homework(): Promise<boolean>;
-  /** The hero's Turn off and Turn on (app.js heroAction): the apps stay as they are. */
-  setInternet(off: boolean): Promise<boolean>;
+  /**
+   * The hero's Turn off and Turn on (app.js heroAction): the apps stay as they are. `quiet`: no message when it worked (a widget's button:
+   * Home offers Undo instead).
+   */
+  setInternet(off: boolean, quiet?: boolean): Promise<boolean>;
   /** `minutes` from 5 to 720 (core timerMinutes says which); started from the hero's sheet. */
   startTimer(mode: TimerMode, minutes: number): Promise<boolean>;
   /** The hero's End now. */
@@ -103,10 +106,10 @@ export function createControls(session: BoxSession, client: Client): Controls {
       }, t('homeworkOn'), actionKey.homework);
     },
 
-    setInternet(off) {
+    setInternet(off, quiet) {
       const m = model();
       if (!m || timerActive(m)) return Promise.resolve(false);
-      return session.run(() => applyRules(currentMap(m.services), off), t(off ? 'internetOff' : 'internetOn'), actionKey.hero);
+      return session.run(() => applyRules(currentMap(m.services), off), quiet ? undefined : t(off ? 'internetOff' : 'internetOn'), actionKey.hero);
     },
 
     startTimer(mode, minutes) {

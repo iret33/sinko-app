@@ -139,6 +139,26 @@ export function Toast({ text, error }: { text: string; error?: boolean }) {
   );
 }
 
+/** A short message with one action (Undo) at the bottom of the screen, where the toast is. Screen readers hear it at once. */
+export function ActionToast({ text, action, onAction, testID }: { text: string; action: string; onAction: () => void; testID?: string }) {
+  const { c, scheme } = useTheme();
+  const bottom = useContext(ToastBottom);
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: space.lg, right: space.lg, bottom, alignItems: 'center' }}>
+      <View accessibilityLiveRegion="polite" testID={testID}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: c.ink, borderRadius: radius.md, paddingVertical: space.xs,
+          paddingStart: space.lg, paddingEnd: space.xs, maxWidth: 448, boxShadow: '0 4px 16px rgba(0,0,0,0.2)' }}>
+        <RNText style={{ color: c.pearl, fontSize: type.body, lineHeight: 21, flexShrink: 1, ...font(600) }}>{text}</RNText>
+        <Pressable accessibilityRole="button" accessibilityLabel={action} onPress={onAction} testID={testID ? testID + '-action' : undefined}
+          style={({ pressed }) => ({ minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center', paddingHorizontal: space.md, opacity: pressed ? 0.6 : 1 })}>
+          {/* On the toast's ink: the light scheme's ink is dark, so its action is the dark scheme's lagoon, and the other way round. */}
+          <RNText style={{ color: scheme === 'dark' ? '#0B5A54' : '#7FD3C8', fontSize: type.body, ...font(700) }}>{action}</RNText>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 /** A card. With `onPress` the whole card is one button (it leads somewhere: a chevron says so), named by `label`. */
 export function Card({ title, children, onPress, label, testID, tone }:
   { title?: string; children: ReactNode; onPress?: () => void; label?: string; testID?: string; tone?: 'plain' | 'chosen' }) {

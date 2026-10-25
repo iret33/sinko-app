@@ -77,7 +77,49 @@
       ],
       "@react-native-community/datetimepicker",
       "expo-sharing",
-      "expo-web-browser"
+      "expo-web-browser",
+      ["./plugins/with-widget-links", { "widgets": ["SinkoStatus", "SinkoControl"] }],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "bh.ioai.sinko.widgets",
+          "groupIdentifier": "group.bh.ioai.sinko",
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "SinkoStatus",
+              "displayName": "Sinko",
+              "description": "Whether the internet at home is on, and until when.",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "accessoryRectangular", "accessoryInline"],
+                "initialLayout": "./src/widgets/layouts.ios.tsx"
+              },
+              "android": {
+                "minWidth": 110, "minHeight": 110, "targetCellWidth": 2, "targetCellHeight": 2,
+                "initialLayout": "./src/widgets/layouts.android.tsx"
+              }
+            },
+            {
+              "name": "SinkoControl",
+              "displayName": "Sinko: turn the internet off",
+              "description": "The internet at home, how much was stopped today, and one button to turn it off or on.",
+              "ios": {
+                "supportedFamilies": ["systemMedium"],
+                "initialLayout": "./src/widgets/layouts.ios.tsx"
+              },
+              "android": {
+                "minWidth": 250, "minHeight": 110, "targetCellWidth": 4, "targetCellHeight": 2,
+                "initialLayout": "./src/widgets/layouts.android.tsx"
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "expo-notifications",
+        { "enableRemoteNotifications": false, "icon": "./assets/notification-icon.png", "color": "#0F766E" }
+      ],
+      "expo-background-task"
     ],
     "locales": {
       "en": "./locales/en.json",

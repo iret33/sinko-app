@@ -17,6 +17,7 @@ import type { Model } from '../state/model';
 import { Card, Icon, Notice, Screen, Section, Text, TOUCH, font, radius, space, useTheme, type IconName } from '../ui';
 import { useBox, useSchedulerSilent } from './boxParts';
 import { Hero } from './Hero';
+import { UndoToast } from './linkParts';
 import { LiveCard } from './liveParts';
 import { SessionToast, SetupChecklist } from './setupParts';
 
@@ -74,7 +75,7 @@ export function Home() {
   const openTimer = (mode: TimerMode) => router.push({ pathname: '/timer', params: { mode } });
 
   return (
-    <Screen header overlay={<SessionToast />} onRefresh={() => session.load()}>
+    <Screen header overlay={<><SessionToast /><UndoToast controls={controls} /></>} onRefresh={() => session.load()}>
       <Hero m={m} controls={controls} busy={busy} action={action} onReload={reload} />
 
       {appTooOld(info) ? <Notice kind="warn" icon="warn" testID="app-too-old">{t('appUpdateNeeded')}</Notice> : null}

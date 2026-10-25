@@ -1,5 +1,6 @@
 // The My box tab: Sinko web/pb-box.js's sheet, its cards in the order of build() (src/screens/myBoxParts.tsx), followed by what the page has
-// elsewhere and the app keeps here: the language, Keep me signed in, Setup help, Pi-hole's own page (Advanced), another box and Sign out,
+// elsewhere and the app keeps here: the language, Keep me signed in, the alerts (their own screen), Setup help, Pi-hole's own page
+// (Advanced), another box and Sign out,
 // and in a development build the shared state as parseState reads it. My box reads the box only while this tab is in front (its focus) and
 // the app is not in the background. Apps' "See them" opens it with the learning card first.
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -9,7 +10,8 @@ import { View } from 'react-native';
 import { baseUrlFor } from '../api';
 import { getLang, t, type Lang } from '../i18n';
 import { ltr } from '../i18n/format';
-import { connection, currentMyBox, hosts, language, sessions } from '../state/app';
+import { ALERT_KINDS } from '../state/alerts';
+import { alertSettings, connection, currentMyBox, hosts, language, sessions } from '../state/app';
 import { PROBLEM_TEXT } from '../state/auth';
 import { boxFeatures } from '../state/compat';
 import { useLang, useStore } from '../state/hooks';
@@ -84,6 +86,18 @@ function SignInCard({ boxId }: { boxId: string }) {
   );
 }
 
+/** The alerts: how many are on, and the way to their screen. */
+function AlertsCard() {
+  const settings = useStore(alertSettings.state);
+  const on = ALERT_KINDS.filter((k) => settings[k]).length;
+  const line = on ? t('alertsCardOn', { n: on }) : t('alertsCardOff');
+  return (
+    <Card title={t('alertsTitle')} onPress={() => router.push('/box/alerts')} label={t('alertsTitle') + ', ' + line} testID="alerts-card">
+      <Text variant="small">{line}</Text>
+    </Card>
+  );
+}
+
 /** Pi-hole's own page (the page's "Advanced settings" link), at the address the app is allowed to talk to, in the in-app browser. */
 function openAdvanced(host: string): void {
   hosts.origin(baseUrlFor(host)).then((origin) => openInApp(origin + '/admin/'), () => undefined);
@@ -126,6 +140,7 @@ export function MyBox() {
 
       <LanguageCard />
       <SignInCard boxId={box.id} />
+      <AlertsCard />
       <Card title={t('helpTitle')}>
         <Button kind="plain" label={t('routerTitle')} onPress={() => router.push('/setup/router')} testID="help-router" />
         <Button kind="plain" label={t('byHandTitle')} onPress={() => router.push('/setup/by-hand')} testID="help-by-hand" />
