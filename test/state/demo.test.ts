@@ -88,7 +88,7 @@ describe('the demo box', () => {
   });
 
   test('plays the scheduler: a timer that has run out ends, and the rules from before it come back', async () => {
-    const box = demoBox();
+    const box = demoBox('en', () => Date.UTC(2026, 9, 25, 15, 0, 0));   // a Sunday afternoon on the box's clock: not bedtime
     const { connection } = await inDemo(box);
     const { session, client } = connection.current.get();
     await session!.load();
