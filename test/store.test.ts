@@ -61,6 +61,22 @@ test('the descriptions say what Sinko cannot do, and send parents to Screen Time
   }
 });
 
+test('store/metadata, what asc applies, says what the drafts say (npm run store-metadata)', () => {
+  const root = join(__dirname, '..');
+  const version: string = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')).expo.version;
+  const json = (p: string) => JSON.parse(readFileSync(join(root, 'store', 'metadata', p), 'utf8'));
+  for (const locale of STORES['app-store'].locales) {
+    const info = json(join('app-info', locale + '.json'));
+    expect(info.name).toBe(read(join('app-store', locale, 'name.txt')));
+    expect(info.subtitle).toBe(read(join('app-store', locale, 'subtitle.txt')));
+    const v = json(join('version', version, locale + '.json'));
+    expect(v.description).toBe(read(join('app-store', locale, 'description.txt')));
+    expect(v.keywords).toBe(read(join('app-store', locale, 'keywords.txt')));
+    expect(v.promotionalText).toBe(read(join('app-store', locale, 'promotional_text.txt')));
+    expect(v.whatsNew).toBe(version === '1.0.0' ? undefined : read(join('app-store', locale, 'release_notes.txt')));
+  }
+});
+
 test('the review notes explain the box, the demo and the local network permission', () => {
   const notes = read('app-store/review_notes.txt');
   expect(length(notes)).toBeLessThanOrEqual(4000);

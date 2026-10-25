@@ -208,7 +208,8 @@ for: `store/screenshots/<locale>/<device>/`. It needs Release builds (`npx expo 
 
 `store/` also holds the store texts (`store/drafts`, see its README), the app's privacy statement for the maintainer to publish
 (`store/privacy-app.md`) and Google Play's graphics (`store/assets`). The iOS privacy manifest and `ITSAppUsesNonExemptEncryption` are in
-`app.json` (`ios.privacyManifests`, `ios.config`). What changed, version by version: [CHANGELOG.md](CHANGELOG.md).
+`app.json` (`ios.privacyManifests`, `ios.config`). What changed, version by version: [CHANGELOG.md](CHANGELOG.md). How a version reaches
+the testers (EAS Build, TestFlight's internal testing with asc, Google Play's internal track): [RELEASING.md](RELEASING.md).
 
 ## Router guides
 

@@ -33,6 +33,13 @@ yarn-error.*
 # local env files
 .env*.local
 
+# the stores' keys live outside the repo (RELEASING.md), and so do the builds
+*service-account*.json
+.asc/
+*.ipa
+*.aab
+*.apk
+
 # typescript
 *.tsbuildinfo
 

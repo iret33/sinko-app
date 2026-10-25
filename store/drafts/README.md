@@ -3,7 +3,9 @@
 Drafts of what the App Store and Google Play show, in English and Arabic, for the maintainer to review. A later step turns them into App
 Store Connect and Play Console metadata: the folders follow fastlane's layout (`deliver` for the App Store, `supply` for Google Play), one
 file per field, so they can be uploaded as they are. `test/store.test.ts` checks every file against the stores' limits and against the
-claims Sinko's [selling guide](https://github.com/iret33/sinko/blob/master/docs/selling.md) rules out.
+claims Sinko's [selling guide](https://github.com/iret33/sinko/blob/master/docs/selling.md) rules out. For the App Store, `npm run
+store-metadata` writes the App Store drafts into the files asc applies (`store/metadata`, see [RELEASING.md](../../RELEASING.md)); the same
+test fails while the two disagree.
 
 | Store | Field | File | Limit |
 |---|---|---|---|
