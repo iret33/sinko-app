@@ -2,7 +2,8 @@
 // at least 44 pt, and each says what it is to VoiceOver and TalkBack (its role, its name, and whether it is on, chosen, busy or disabled).
 import { createContext, useContext, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
-  ActivityIndicator, I18nManager, Platform, Pressable, RefreshControl, ScrollView, Switch, Text as RNText, TextInput, View, useWindowDimensions,
+  ActivityIndicator, I18nManager, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text as RNText, TextInput, View,
+  useWindowDimensions,
   type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +11,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { hapticSelect } from './haptics';
 import { Icon, type IconName } from './icons';
 import { Logo } from './logo';
-import { TOUCH, font, radius, space, type, useTheme } from './theme';
+import { TOUCH, descent, font, radius, space, type, useTheme } from './theme';
 
 export * from './theme';
 export * from './icons';
@@ -156,7 +157,8 @@ export function Toast({ text, error }: { text: string; error?: boolean }) {
       <View accessibilityLiveRegion="polite" accessibilityRole={error ? 'alert' : 'text'} testID="toast"
         style={{ backgroundColor: error ? c.coral : c.ink, borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: space.lg,
           maxWidth: 448, boxShadow: '0 4px 16px rgba(0,0,0,0.2)' }}>
-        <RNText style={{ color: error ? c.onCoral : c.pearl, fontSize: type.body, lineHeight: 21, textAlign: 'center', ...font(600) }}>{text}</RNText>
+        <RNText style={{ color: error ? c.onCoral : c.pearl, fontSize: type.body, lineHeight: 21, textAlign: 'center', ...font(600),
+          ...descent(type.body, 21) }}>{text}</RNText>
       </View>
     </View>
   );
@@ -171,7 +173,7 @@ export function ActionToast({ text, action, onAction, testID }: { text: string; 
       <View accessibilityLiveRegion="polite" testID={testID}
         style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: c.ink, borderRadius: radius.md, paddingVertical: space.xs,
           paddingStart: space.lg, paddingEnd: space.xs, maxWidth: 448, boxShadow: '0 4px 16px rgba(0,0,0,0.2)' }}>
-        <RNText style={{ color: c.pearl, fontSize: type.body, lineHeight: 21, flexShrink: 1, ...font(600) }}>{text}</RNText>
+        <RNText style={{ color: c.pearl, fontSize: type.body, lineHeight: 21, flexShrink: 1, ...font(600), ...descent(type.body, 21) }}>{text}</RNText>
         <Pressable accessibilityRole="button" accessibilityLabel={action} onPress={onAction} testID={testID ? testID + '-action' : undefined}
           style={({ pressed }) => ({ minHeight: TOUCH, minWidth: TOUCH, justifyContent: 'center', paddingHorizontal: space.md, opacity: pressed ? 0.6 : 1 })}>
           {/* On the toast's ink: the light scheme's ink is dark, so its action is the dark scheme's lagoon, and the other way round. */}
@@ -226,8 +228,14 @@ export function Text({ variant = 'body', children, selectable, testID, ltr, role
     address: { fontSize: type.address, color: c.ink, letterSpacing: 0.5, fontVariant: ['tabular-nums'], textAlign: 'center',
       writingDirection: 'ltr', ...font(700) },
   };
+  // Android: room under the last line for the dots of ي (theme.ts descent), added to any bottom padding and margin the screen gave.
+  const own: TextStyle = StyleSheet.flatten([styles[variant], style]) || {};
+  const room = own.fontSize && typeof own.lineHeight === 'number' ? descent(own.fontSize, own.lineHeight, MAX_SCALE[variant]).paddingBottom : 0;
+  const num = (...v: unknown[]) => (v.find((n) => typeof n === 'number') as number | undefined) || 0;
+  const under = room ? { paddingBottom: num(own.paddingBottom, own.paddingVertical, own.padding) + room,
+    marginBottom: num(own.marginBottom, own.marginVertical, own.margin) - room } : null;
   return (
-    <RNText style={[styles[variant], ltr ? { writingDirection: 'ltr' } : null, color ? { color } : null, style]} selectable={selectable}
+    <RNText style={[styles[variant], ltr ? { writingDirection: 'ltr' } : null, color ? { color } : null, style, under]} selectable={selectable}
       testID={testID} accessibilityRole={role} maxFontSizeMultiplier={MAX_SCALE[variant]}>{children}</RNText>
   );
 }
@@ -273,10 +281,9 @@ export function Button({ label, onPress, kind = 'primary', disabled, busy, testI
         opacity: off && !busy ? 0.5 : pressed ? 0.7 : 1,
       })}>
       {busy ? <ActivityIndicator color={ink} size="small" /> : icon ? <Icon name={icon} size={small ? 16 : 18} color={ink} /> : null}
-      {/* One line, except with large text, where the label wraps and centres its lines. Android can measure an Arabic label a pixel
-          short of what its line breaking needs ("إضافة جهاز"), and would move the last word onto a line it has no room for: fitted to its
-          one line instead, it shrinks by that pixel. */}
-      <RNText numberOfLines={large ? undefined : 1} adjustsFontSizeToFit={!large} minimumFontScale={0.85} textBreakStrategy="simple"
+      {/* One line, a little smaller rather than cut when it is too long, except with large text, where the label wraps and centres its
+          lines. */}
+      <RNText numberOfLines={large ? undefined : 1} adjustsFontSizeToFit={!large} minimumFontScale={0.85}
         style={{ color: ink, fontSize: small ? type.small + 1 : kind === 'hero' ? 16 : type.body, flexShrink: large ? 1 : 0,
           textAlign: large && !link ? 'center' : undefined, ...font(600) }}>{label}</RNText>
     </Pressable>
@@ -354,7 +361,8 @@ export function Notice({ kind = 'info', title, children, testID, onPress, icon, 
       {icon ? <Icon name={icon} size={20} color={ink} /> : null}
       <View style={{ flex: 1, gap: space.xs }}>
         {title ? <RNText style={{ color: ink, fontSize: type.body, ...font(700) }}>{title}</RNText> : null}
-        {typeof children === 'string' ? <RNText style={{ color: ink, fontSize: type.body - 1, lineHeight: 21, ...font(onPress ? 600 : 400) }}>{children}</RNText> : children}
+        {typeof children === 'string' ? <RNText style={{ color: ink, fontSize: type.body - 1, lineHeight: 21, ...font(onPress ? 600 : 400),
+          ...descent(type.body - 1, 21) }}>{children}</RNText> : children}
       </View>
       {onPress ? <Icon name="forward" size={16} color={ink} /> : null}
     </>

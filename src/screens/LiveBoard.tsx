@@ -17,7 +17,7 @@ import {
 } from '../core';
 import { t } from '../i18n';
 import type { Live } from '../state/live';
-import { Icon, boardColors, font, useTheme, type BoardPalette } from '../ui';
+import { Icon, boardColors, descent, font, useTheme, type BoardPalette } from '../ui';
 
 /**
  * The board is a drawing of a fixed size, and its labels sit in its chips: they grow with the phone's text size only this far, so none is
@@ -196,10 +196,12 @@ function Chip({ s, r, kidState, clientsHidden, b, onPress }:
         {s.kind === 'more' ? <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} style={{ color: b.silk, fontSize: 12.5, writingDirection: 'ltr', ...font(700) }}>{'+' + s.kids.length}</RNText>
           : <Icon name={s.kind === 'rest' ? 'home' : s.kind === 'add' ? 'add' : 'device'} size={18} color={s.kind === 'add' ? b.chip : off ? '#FFFFFF' : b.silk} />}
       </View>
-      <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={2} style={{ color: b.silk, fontSize: 12, lineHeight: 15, textAlign: 'center', ...font(600) }} testID={'live-node-name-' + s.id}>{name}</RNText>
+      <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={2} style={{ color: b.silk, fontSize: 12, lineHeight: 15, textAlign: 'center', ...font(600),
+        ...descent(12, 15, BOARD_TEXT_MAX) }} testID={'live-node-name-' + s.id}>{name}</RNText>
       <View style={{ flexDirection: I18nManager.isRTL ? 'row-reverse' : 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 4, maxWidth: '100%' }}>
         {st && s.kind !== 'add' ? <View style={{ width: 7, height: 7, borderRadius: 4, marginTop: 4, backgroundColor: tone || b.silkDim, opacity: tone ? 1 : 0.6 }} /> : null}
-        <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={2} style={{ flexShrink: 1, color: tone || b.silkDim, fontSize: 10.5, lineHeight: 14, textAlign: 'center', ...font(600) }}
+        <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={2} style={{ flexShrink: 1, color: tone || b.silkDim, fontSize: 10.5, lineHeight: 14, textAlign: 'center', ...font(600),
+          ...descent(10.5, 14, BOARD_TEXT_MAX) }}
           testID={'live-node-state-' + s.id}>{state}</RNText>
       </View>
     </Pressable>
@@ -411,9 +413,10 @@ export function LiveBoard({ live, m, kidState, active, reduce, onExplain }: Live
               <Icon name="shield" size={24} color={b.silk} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={1} style={{ color: b.silk, fontSize: 15, lineHeight: 19, textAlign: rtl ? 'right' : 'left', ...font(700) }}>{t('lvBox')}</RNText>
+              <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={1} style={{ color: b.silk, fontSize: 15, lineHeight: 19, textAlign: rtl ? 'right' : 'left', ...font(700),
+                ...descent(15, 19, BOARD_TEXT_MAX) }}>{t('lvBox')}</RNText>
               <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={2} style={{ color: voice && voice.tone === 'no' ? '#FFC2BC' : b.silkDim, fontSize: 12, lineHeight: 16,
-                textAlign: rtl ? 'right' : 'left', ...font(400) }} testID="live-box-voice">{boxSub}</RNText>
+                textAlign: rtl ? 'right' : 'left', ...font(400), ...descent(12, 16, BOARD_TEXT_MAX) }} testID="live-box-voice">{boxSub}</RNText>
             </View>
           </Pressable>
 

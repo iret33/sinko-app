@@ -12,7 +12,7 @@ import { currentLive } from '../state/app';
 import { useLang, useStore } from '../state/hooks';
 import type { Live } from '../state/live';
 import { createStore } from '../state/store';
-import { Icon, font, radius, space, type, useLargeText, useReduceMotion, useTheme, type IconName } from '../ui';
+import { Icon, descent, font, radius, space, type, useLargeText, useReduceMotion, useTheme, type IconName } from '../ui';
 import { useBox } from './boxParts';
 
 const ZERO = createStore(0), OFF = createStore(false);
@@ -60,8 +60,8 @@ export function LiveHead({ v, pill, pillText, testID }: { v: Verdict; pill: Pill
           <Icon name={TONE_ICON[v.tone]} size={26} color={tone.ink} />
         </View>
         <View style={{ flex: 1, gap: 3 }} accessible accessibilityRole="header" accessibilityLiveRegion="polite" accessibilityLabel={v.title + '. ' + v.sub}>
-          <RNText style={{ color: c.ink, fontSize: 19, lineHeight: 25, ...font(700) }} testID={testID ? testID + '-title' : undefined}>{v.title}</RNText>
-          <RNText style={{ color: c.ink2, fontSize: 14, lineHeight: 20, ...font(400) }} testID={testID ? testID + '-sub' : undefined}>{v.sub}</RNText>
+          <RNText style={{ color: c.ink, fontSize: 19, lineHeight: 25, ...font(700), ...descent(19, 25) }} testID={testID ? testID + '-title' : undefined}>{v.title}</RNText>
+          <RNText style={{ color: c.ink2, fontSize: 14, lineHeight: 20, ...font(400), ...descent(14, 20) }} testID={testID ? testID + '-sub' : undefined}>{v.sub}</RNText>
         </View>
       </View>
       <View style={{ flexDirection: 'row' }}>
@@ -121,7 +121,7 @@ function Stat({ name, value, onPress, testID }: { name: StatName; value: number 
       <RNText numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.6} testID={testID}
         style={{ color: name === 'stopped' ? c.coral : c.ink, fontSize: 22, lineHeight: 27, fontVariant: ['tabular-nums'], writingDirection: 'ltr',
           textAlign: 'left', ...font(700) }}>{fmt(shown)}</RNText>
-      <RNText style={{ color: c.ink2, fontSize: 12, lineHeight: 17, ...font(600) }}>{label}</RNText>
+      <RNText style={{ color: c.ink2, fontSize: 12, lineHeight: 17, ...font(600), ...descent(12, 17) }}>{label}</RNText>
     </>
   );
   const box = { flex: 1, minWidth: 0, gap: 2, paddingTop: 13, paddingBottom: 10, paddingHorizontal: space.md, borderRadius: 16, borderWidth: 1,

@@ -1,7 +1,7 @@
 // The design tokens, from Sinko's page (web/style.css :root and its dark scheme), so the app and the page look like one product. The
 // colours follow the phone's dark mode (src/ui/palette.ts, where test/contrast.test.ts checks every pair the screens draw). The font is
 // the page's, IBM Plex Sans Arabic (assets/fonts, SIL OFL: assets/fonts/OFL.txt), built into the app by expo-font's config plugin (app.json).
-import { Platform, useColorScheme } from 'react-native';
+import { PixelRatio, Platform, useColorScheme } from 'react-native';
 
 import { dark, light, type Palette } from './palette';
 
@@ -50,6 +50,22 @@ export function font(weight: Weight = 400): FontStyle {
   return { fontWeight: w };
 }
 
+/**
+ * Room under a text's last line, on Android, for the dots of ي. Plex Arabic's letters reach 0.53 em under the baseline (ي's dots, and
+ * its ligatures, "سي"), deeper than the font's own descent (0.415 em), and a lineHeight shorter than the font's 1.5 em takes half the
+ * difference from there too. Android's text view cuts what it draws at its bottom edge, so a last line lost the dots of its ي ("علي" read
+ * "على"); iOS draws past the edge. The room is padding inside an equal negative margin, so nothing around the text moves, and a whole
+ * number of pixels: the text view only draws into its bottom padding when the padding and the text add up to its height exactly.
+ * `maxScale` is the text's maxFontSizeMultiplier. Nothing on iOS, and nothing where the line is tall enough.
+ */
+export function descent(fontSize: number, lineHeight: number, maxScale?: number): { paddingBottom?: number; marginBottom?: number } {
+  if (Platform.OS !== 'android') return {};
+  const scale = Math.min(PixelRatio.getFontScale(), maxScale || Infinity);
+  const missing = scale * (0.53 * fontSize - 0.415 * fontSize - (lineHeight - 1.5 * fontSize) / 2);
+  if (missing <= 0) return {};
+  const room = PixelRatio.roundToNearestPixel(Math.ceil(missing) + 1);     // and a point for Android's rounding of the line's metrics
+  return { paddingBottom: room, marginBottom: -room };
+}
 
 export function useTheme(): { c: Palette; scheme: 'light' | 'dark' } {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';

@@ -11,7 +11,7 @@ import { listText } from '../i18n/format';
 import { boxFeatures } from '../state/compat';
 import { actionKey } from '../state/controls';
 import type { ServiceEntry } from '../state/model';
-import { Button, Notice, Screen, Section, Text, font, radius, space, useLargeText, useTheme } from '../ui';
+import { Button, Notice, Screen, Section, Text, descent, font, radius, space, useLargeText, useTheme } from '../ui';
 import { useBox } from './boxParts';
 import { SessionToast } from './setupParts';
 
@@ -39,7 +39,7 @@ function Tile({ s, locked, busy, working, onPress }: { s: ServiceEntry; locked: 
             {monogram(s.meta.name)}</RNText>}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <RNText numberOfLines={2} style={{ color: c.ink, fontSize: 15, lineHeight: 20, ...font(600),
+        <RNText numberOfLines={2} style={{ color: c.ink, fontSize: 15, lineHeight: 20, ...font(600), ...descent(15, 20),
           textDecorationLine: s.blocked ? 'line-through' : 'none', textDecorationColor: c.coral }}>{name}</RNText>
         <RNText style={{ color: s.blocked ? c.coralInk : c.lagoonInk, fontSize: 12.5, ...font(600) }}>{state}</RNText>
       </View>

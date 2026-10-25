@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import { fmtHHMM, fmtTime } from '../i18n/format';
 import { actionKey, type Controls } from '../state/controls';
 import type { Model } from '../state/model';
-import { Button, font, heroColors, radius, space, type, useTheme } from '../ui';
+import { Button, descent, font, heroColors, radius, space, type, useTheme } from '../ui';
 
 /** How long after a timer's end the page reads the box again (app.js tickClock, line 1179): the scheduler has ended it by then. */
 export const RELOAD_AFTER_END_MS = 20000;
@@ -59,7 +59,7 @@ export function Hero({ m, controls, busy, action, onReload }:
       <View accessible accessibilityLiveRegion="polite" accessibilityLabel={[text.kicker, text.title].join(', ')} style={{ gap: space.xs }}>
         {/* 0.92: a softer white that still reads at 4.5:1 on the lightest end of every hero (src/ui/palette.ts, test/contrast.test.ts). */}
         <RNText style={[white, { fontSize: 14, opacity: 0.92, ...font(600) }]} testID="hero-kicker">{text.kicker}</RNText>
-        <RNText maxFontSizeMultiplier={2} style={[white, { fontSize: type.hero, lineHeight: 42, ...font(700) }]} testID="hero-title">{text.title}</RNText>
+        <RNText maxFontSizeMultiplier={2} style={[white, { fontSize: type.hero, lineHeight: 42, ...font(700), ...descent(type.hero, 42, 2) }]} testID="hero-title">{text.title}</RNText>
       </View>
       {h.kind === 'timer' ? (
         <RNText accessibilityLabel={t('heroClockLabel', { t: fmtClock(left) })} accessibilityRole="timer" testID="hero-clock"
@@ -67,7 +67,8 @@ export function Hero({ m, controls, busy, action, onReload }:
           style={[white, { fontSize: type.clock, lineHeight: 60, marginTop: space.sm, fontVariant: ['tabular-nums'], writingDirection: 'ltr',
             alignSelf: 'flex-start', ...font(700) }]}>{fmtClock(left)}</RNText>
       ) : null}
-      <RNText style={[white, { fontSize: type.body, lineHeight: 22, opacity: 0.92, marginTop: space.sm, ...font(400) }]} testID="hero-sub">{text.sub}</RNText>
+      <RNText style={[white, { fontSize: type.body, lineHeight: 22, opacity: 0.92, marginTop: space.sm, ...font(400),
+        ...descent(type.body, 22) }]} testID="hero-sub">{text.sub}</RNText>
       <View style={{ marginTop: space.lg, alignItems: 'flex-start' }}>
         <Button kind="hero" label={text.button} onPress={press} disabled={busy} busy={action === actionKey.hero}
           tone={tone === 'off' || tone === 'block' ? c.night : '#17302E'} testID="hero-button" />

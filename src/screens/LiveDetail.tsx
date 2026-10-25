@@ -13,7 +13,7 @@ import { t } from '../i18n';
 import { fmtNum, relTime } from '../i18n/format';
 import { currentLive } from '../state/app';
 import { useLang } from '../state/hooks';
-import { Header, Screen, Section, Text, font, radius, space, type, useLargeText, useTheme } from '../ui';
+import { Header, Screen, Section, Text, descent, font, radius, space, type, useLargeText, useTheme } from '../ui';
 
 const CHART_H = 84;
 
@@ -64,7 +64,7 @@ function Fact({ label, value }: { label: string; value: string }) {
       style={{ flexBasis: large ? '100%' : '47%', flexGrow: 1, gap: 1, paddingVertical: space.sm + 2, paddingHorizontal: space.md, borderRadius: 14, backgroundColor: c.surface,
         borderWidth: 1, borderColor: c.line }}>
       <RNText style={{ color: c.ink, fontSize: 20, lineHeight: 26, fontVariant: ['tabular-nums'], writingDirection: 'ltr', textAlign: 'left', ...font(700) }}>{value}</RNText>
-      <RNText style={{ color: c.ink2, fontSize: 12.5, lineHeight: 17, ...font(400) }}>{label}</RNText>
+      <RNText style={{ color: c.ink2, fontSize: 12.5, lineHeight: 17, ...font(400), ...descent(12.5, 17) }}>{label}</RNText>
     </View>
   );
 }
@@ -150,8 +150,8 @@ export function LiveDetail() {
       <Section title={t('lvHowTitle')}>
         {['lvHow1', 'lvHow2', 'lvHow3', 'lvHow4'].map((k) => (
           <View key={k} style={pearl} accessible>
-            <RNText style={{ color: c.ink, fontSize: type.body, lineHeight: 22, ...font(700) }}>{t(k + 'T')}</RNText>
-            <RNText style={{ color: c.ink2, fontSize: 14, lineHeight: 20, ...font(400) }}>{t(k)}</RNText>
+            <RNText style={{ color: c.ink, fontSize: type.body, lineHeight: 22, ...font(700), ...descent(type.body, 22) }}>{t(k + 'T')}</RNText>
+            <RNText style={{ color: c.ink2, fontSize: 14, lineHeight: 20, ...font(400), ...descent(14, 20) }}>{t(k)}</RNText>
           </View>
         ))}
       </Section>

@@ -1,30 +1,9 @@
 // What VoiceOver and TalkBack need from every control, checked in the source: each Pressable says what it is (accessibilityRole), each
 // text input and icon-only button has a name, and the board's labels and the hero's clock stop growing before they are cut off. The design
 // system (src/ui) gives its own controls their roles and names; this keeps the screens' own controls to the same rule.
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { elements, source, sourceFiles } from './helpers';
 
-const SRC = join(__dirname, '..', 'src');
-const files = ['screens', 'ui'].flatMap((d) => readdirSync(join(SRC, d)).filter((f) => f.endsWith('.tsx')).map((f) => join(d, f)));
-const source = (f: string) => readFileSync(join(SRC, f), 'utf8');
-
-/** Each JSX element `<Tag ...>` in a file, with its props (up to the end of its opening tag). */
-function elements(text: string, tag: string): string[] {
-  const out: string[] = [];
-  const re = new RegExp('<' + tag + '[\\s>]', 'g');
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text))) {
-    let depth = 0, i = m.index + 1;
-    for (; i < text.length; i++) {
-      const ch = text[i];
-      if (ch === '{') depth++;
-      else if (ch === '}') depth--;
-      else if (ch === '>' && depth === 0 && text[i - 1] !== '=') break;
-    }
-    out.push(text.slice(m.index, i + 1));
-  }
-  return out;
-}
+const files = sourceFiles(['screens', 'ui']);
 
 test.each(files)('%s: every Pressable says what it is', (f) => {
   elements(source(f), 'Pressable').forEach((el) => expect(el).toMatch(/accessibilityRole=/));

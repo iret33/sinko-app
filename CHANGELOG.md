@@ -52,8 +52,11 @@ The first version, for iPhone, iPad and Android, in English and Arabic.
 - Reduce Motion: the live board's packets stand still, numbers do not count up and the update bar does not move; the system's own
   transitions follow the phone's setting.
 - Found on the simulators and the emulator, and fixed: the timer sheet scrolls at the largest text sizes (Start was out of reach); the demo
-  banner keeps to two lines there instead of filling the screen; on Android a button's Arabic label no longer loses its last word ("إضافة جهاز"
-  showed "إضافة"), and the tabs' headers no longer leave a gap under the demo banner.
+  banner keeps to two lines there instead of filling the screen; the tabs' headers no longer leave a gap under the demo banner on Android.
+- Arabic on Android, fixed: a text no longer loses its last word ("إضافة جهاز" showed "إضافة", "آيباد سارة" on the live board showed
+  "آيباد"), because Android 15 breaks lines by the letters' drawn shapes and React Native measures them by their advances, and the app's theme
+  now has Android break them by advances too (`plugins/with-text-width.js`); a final ي keeps its dots under a short line ("علي" read
+  "على"), with room under the last line of every text that sets its line height. iOS was not affected.
 
 ### The stores
 

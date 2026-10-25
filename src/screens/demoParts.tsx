@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { demo } from '../state/app';
 import { useLang, useStore } from '../state/hooks';
-import { TOUCH, font, space, type, useTheme } from '../ui';
+import { TOUCH, descent, font, space, type, useTheme } from '../ui';
 
 /**
  * The banner is on every screen: its words grow with the phone's text size only this far, and its sentence keeps to two lines, so it never
@@ -34,7 +34,7 @@ export function DemoBanner() {
             <RNText maxFontSizeMultiplier={BANNER_TEXT_MAX} style={{ color: c.duneInk, fontSize: type.small, ...font(700) }}>{t('demoBadge')}</RNText>
           </View>
           <RNText maxFontSizeMultiplier={BANNER_TEXT_MAX} numberOfLines={2}
-            style={{ flex: 1, color: '#FFFFFF', fontSize: type.small, lineHeight: 18, ...font(600) }}>{t('demoBanner')}</RNText>
+            style={{ flex: 1, color: '#FFFFFF', fontSize: type.small, lineHeight: 18, ...font(600), ...descent(type.small, 18, BANNER_TEXT_MAX) }}>{t('demoBanner')}</RNText>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('demoLeave')} accessibilityHint={t('demoLeaveHint')} testID="demo-leave"
           onPress={() => { void demo.leave(); }}

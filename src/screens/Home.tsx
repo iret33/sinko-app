@@ -14,7 +14,7 @@ import { connection } from '../state/app';
 import { appTooOld } from '../state/compat';
 import { actionKey } from '../state/controls';
 import type { Model } from '../state/model';
-import { Card, Icon, Notice, Screen, Section, Text, TOUCH, font, radius, space, useLargeText, useTheme, type IconName } from '../ui';
+import { Card, Icon, Notice, Screen, Section, Text, TOUCH, descent, font, radius, space, useLargeText, useTheme, type IconName } from '../ui';
 import { useBox, useSchedulerSilent } from './boxParts';
 import { Hero } from './Hero';
 import { UndoToast } from './linkParts';
@@ -37,7 +37,7 @@ function Mode({ icon, name, desc, hint, on, busy, disabled, onPress, testID }:
         {busy ? <ActivityIndicator color={c.lagoon} /> : <Icon name={icon} size={26} color={c.lagoon} />}
       </View>
       <RNText style={{ color: c.ink, fontSize: 15, ...font(700) }}>{name}</RNText>
-      <RNText style={{ color: c.ink2, fontSize: 12.5, lineHeight: 17, ...font(400) }}>{desc}</RNText>
+      <RNText style={{ color: c.ink2, fontSize: 12.5, lineHeight: 17, ...font(400), ...descent(12.5, 17) }}>{desc}</RNText>
     </Pressable>
   );
 }

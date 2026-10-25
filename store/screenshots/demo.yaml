@@ -83,15 +83,36 @@ appId: bh.ioai.sinko
       id: "svc-tiktok"
     timeout: 10000
 - takeScreenshot: ${OUT}/2-apps
-- tapOn: "${TAB_ACTIVITY}"
-- extendedWaitUntil:
-    visible:
-      id: "live-head-pill"
-    timeout: 15000
+# Activity. The live board's packets never stop moving, and on the emulator each look Maestro takes at the screen (its view hierarchy, for a
+# tap or a checkpoint) waits for them to stop, for minutes, until it gives up: Android opens Activity, and then Devices, by the app's own
+# links, and takes the picture of Activity after a few seconds without looking.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "${TAB_ACTIVITY}"
+      - extendedWaitUntil:
+          visible:
+            id: "live-head-pill"
+          timeout: 15000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - openLink: sinko://activity
 - waitForAnimationToEnd:
-    timeout: 3000
+    timeout: 5000
 - takeScreenshot: ${OUT}/3-activity
-- tapOn: "${TAB_DEVICES}"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "${TAB_DEVICES}"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - openLink: sinko://devices
 - extendedWaitUntil:
     visible:
       id: "pause-aa:bb:cc:00:00:01"

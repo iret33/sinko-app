@@ -12,7 +12,7 @@ import {
 } from '../core';
 import { t } from '../i18n';
 import { isolate } from '../i18n/format';
-import { Button, Icon, Screen, Section, Text, TOUCH, font, radius, space, type, useReduceMotion, useTheme, type Palette } from '../ui';
+import { Button, Icon, Screen, Section, Text, TOUCH, descent, font, radius, space, type, useReduceMotion, useTheme, type Palette } from '../ui';
 import { useBox } from './boxParts';
 import { LiveBoard } from './LiveBoard';
 import { LiveHead, LiveNumbers, liveHead, useLive, useLiveWatch } from './liveParts';
@@ -155,7 +155,7 @@ export function Activity() {
               style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm + 2, paddingVertical: space.sm + 1, borderTopWidth: i === 0 ? 0 : 1,
                 borderTopColor: c.line }}>
               <Icon name={r.kind === 'stop' ? 'stop' : 'resume'} size={16} color={r.kind === 'stop' ? c.coral : c.lagoon} />
-              <RNText numberOfLines={2} style={{ flex: 1, minWidth: 0, color: c.ink, fontSize: 14, lineHeight: 19, ...font(400) }}
+              <RNText numberOfLines={2} style={{ flex: 1, minWidth: 0, color: c.ink, fontSize: 14, lineHeight: 19, ...font(400), ...descent(14, 19) }}
                 testID={'live-recent-text-' + i}>{r.text}</RNText>
               <RNText style={{ color: c.ink2, fontSize: 12, ...font(400) }}>{r.when}</RNText>
             </View>
