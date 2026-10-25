@@ -28,7 +28,7 @@ function SinkoLayout(p: LayoutProps, env: WidgetEnvironment) {
   // The hero's gradients (src/ui/theme.ts heroColors), light and dark.
   const ends = tone === 'off' || tone === 'bedtime' ? (dark ? ['#262E5A', '#1A2040'] : ['#2B3463', '#1E2547'])
     : tone === 'block' ? (dark ? ['#3A4580', '#262E5A'] : ['#3A4580', '#2B3463'])
-      : tone === 'free' ? (dark ? ['#14867C', '#0A4742'] : ['#14867C', '#0B5A54'])
+      : tone === 'free' ? (dark ? ['#107A71', '#0A4742'] : ['#107A71', '#0B5A54'])
         : (dark ? ['#12726A', '#0A4742'] : ['#0F766E', '#0B5A54']);
   const fill = containerBackground({ type: 'linearGradient', colors: ends, startPoint: { x: 0, y: 0 }, endPoint: { x: 1, y: 1 } }, 'widget');
   const side = p.rtl ? 'trailing' : 'leading';

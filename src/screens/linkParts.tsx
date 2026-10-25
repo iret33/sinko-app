@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import { t } from '../i18n';
-import { intents } from '../state/app';
+import { connection, intents } from '../state/app';
 import type { Controls } from '../state/controls';
 import { useStore } from '../state/hooks';
 import type { BoxView } from '../state/model';
@@ -25,6 +25,8 @@ export function useLinks(view: BoxView, controls: Controls | null): void {
     const p = intents.take();
     if (!p) return;
     if (p.kind === 'open') { openPath(p.path); return; }
+    // A widget shows the parent's own box: its Turn internet off or on never goes to the demo box.
+    if (connection.inDemo()) { const s = connection.current.get().session; if (s) s.toast(t('demoWidget'), true); return; }
     router.navigate('/home');
     intents.dropUndo();
     void controls.setInternet(p.off, true).then((ok) => { if (ok) intents.offerUndo(p.off); });

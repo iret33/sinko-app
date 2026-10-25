@@ -121,11 +121,26 @@ test('bedtime says when the box keeps another time than the phone, with the time
   const bahrain = parseBoxInfo({ v: 1, tz: 'Asia/Bahrain', utcOffset: '+03:00', at: 1 });
   const at = Date.UTC(2026, 9, 23, 18, 5) / 1000;          // 21:05 in Bahrain
   assert.equal(zoneNote(bahrain, 180, at, 'en-GB'), '', 'the same offset: nothing to say');
+  // The zone is left to right (it is code); the time keeps the direction of its own words (first-strong isolate, U+2068).
   assert.equal(zoneNote(bahrain, 60, at, 'en-GB'),
-    'These times are on the box’s clock (⁦Asia/Bahrain, UTC+03:00⁩), and this phone is set to another time zone. On the box it is ⁦21:05⁩ now.');
+    'These times are on the box’s clock (⁦Asia/Bahrain, UTC+03:00⁩), and this phone is set to another time zone. On the box it is \u206821:05\u2069 now.');
   const utc = parseBoxInfo({ v: 1, tz: 'Etc/UTC', utcOffset: '+00:00', at: 1 });
-  assert.match(zoneNote(utc, 180, at, 'en-GB'), /universal time \(UTC\).*⁦18:05⁩/);
+  assert.match(zoneNote(utc, 180, at, 'en-GB'), /universal time \(UTC\).*\u206818:05\u2069/);
   assert.equal(zoneNote(utc, 0, at, 'en-GB'), '', 'a phone on UTC');
   assert.equal(zoneNote(parseBoxInfo({ v: 1, tz: 'Asia/Bahrain', at: 1 }), 60, at, 'en-GB'), '', 'no offset: not known whether it differs');
   assert.equal(zoneNote(null, 60, at, 'en-GB'), '', 'an older box');
+});
+
+test('a time of day in Arabic keeps its Arabic order (never forced left to right), an address does not', () => {
+  setLang('ar');
+  const bahrain = parseBoxInfo({ v: 1, tz: 'Asia/Bahrain', utcOffset: '+03:00', at: 1 });
+  const at = Date.UTC(2026, 9, 23, 18, 5) / 1000;
+  const note = zoneNote(bahrain, 60, at, 'ar-BH-u-nu-latn');
+  // "9:05 م": with a left-to-right isolate the م would be drawn before the digits, read from the right.
+  const time = /\u2068([^\u2069]*)\u2069/.exec(note);
+  assert.ok(time, note);
+  assert.match(time![1], /^0?9:05\s?م$/);
+  assert.ok(!/\u2066[^\u2069]*م/.test(note), 'no left-to-right isolate around Arabic words');
+  assert.match(note, /\u2066Asia\/Bahrain/);
+  setLang('en');
 });

@@ -19,6 +19,12 @@ import { t } from '../i18n';
 import type { Live } from '../state/live';
 import { Icon, boardColors, font, useTheme, type BoardPalette } from '../ui';
 
+/**
+ * The board is a drawing of a fixed size, and its labels sit in its chips: they grow with the phone's text size only this far, so none is
+ * cut off. Everything on the board is also said by its buttons' labels and by the caption under it, which grow all the way.
+ */
+const BOARD_TEXT_MAX = 1.3;
+
 // ------------------------------------------------------------------ layout (web/style.css .stage, for a phone)
 const PAD_X = 22, PAD_TOP = 30, PAD_BOTTOM = 22, ROW_GAP = 52, COL_GAP = 14;
 const DEV_H = 100, BOX_H = 68, NET_H = 50, HOLE = 48, MID_GAP = 30;
@@ -164,7 +170,7 @@ function Dot({ index, register, b }: { index: number; register: (i: number, h: D
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: DOT, height: DOT }, place]}>
       <Animated.View style={[{ flex: 1, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center' }, look]}>
-        <Animated.Text style={[{ color: '#FFFFFF', fontSize: 7, lineHeight: 8, fontWeight: '900', includeFontPadding: false }, cross]}>✕</Animated.Text>
+        <Animated.Text maxFontSizeMultiplier={BOARD_TEXT_MAX} style={[{ color: '#FFFFFF', fontSize: 7, lineHeight: 8, fontWeight: '900', includeFontPadding: false }, cross]}>✕</Animated.Text>
       </Animated.View>
     </Animated.View>
   );
@@ -187,13 +193,13 @@ function Chip({ s, r, kidState, clientsHidden, b, onPress }:
         backgroundColor: empty ? 'transparent' : b.chip, transform: [{ translateY: pressed ? 1 : 0 }] })}>
       <View style={{ width: 28, height: 28, borderRadius: 3, alignItems: 'center', justifyContent: 'center',
         backgroundColor: s.kind === 'add' ? b.yes : off ? c.night2 : 'rgba(255,255,255,0.08)' }}>
-        {s.kind === 'more' ? <RNText style={{ color: b.silk, fontSize: 12.5, writingDirection: 'ltr', ...font(700) }}>{'+' + s.kids.length}</RNText>
+        {s.kind === 'more' ? <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} style={{ color: b.silk, fontSize: 12.5, writingDirection: 'ltr', ...font(700) }}>{'+' + s.kids.length}</RNText>
           : <Icon name={s.kind === 'rest' ? 'home' : s.kind === 'add' ? 'add' : 'device'} size={18} color={s.kind === 'add' ? b.chip : off ? '#FFFFFF' : b.silk} />}
       </View>
-      <RNText numberOfLines={2} style={{ color: b.silk, fontSize: 12, lineHeight: 15, textAlign: 'center', ...font(600) }} testID={'live-node-name-' + s.id}>{name}</RNText>
+      <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={2} style={{ color: b.silk, fontSize: 12, lineHeight: 15, textAlign: 'center', ...font(600) }} testID={'live-node-name-' + s.id}>{name}</RNText>
       <View style={{ flexDirection: I18nManager.isRTL ? 'row-reverse' : 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 4, maxWidth: '100%' }}>
         {st && s.kind !== 'add' ? <View style={{ width: 7, height: 7, borderRadius: 4, marginTop: 4, backgroundColor: tone || b.silkDim, opacity: tone ? 1 : 0.6 }} /> : null}
-        <RNText numberOfLines={2} style={{ flexShrink: 1, color: tone || b.silkDim, fontSize: 10.5, lineHeight: 14, textAlign: 'center', ...font(600) }}
+        <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={2} style={{ flexShrink: 1, color: tone || b.silkDim, fontSize: 10.5, lineHeight: 14, textAlign: 'center', ...font(600) }}
           testID={'live-node-state-' + s.id}>{state}</RNText>
       </View>
     </Pressable>
@@ -398,15 +404,15 @@ export function LiveBoard({ live, m, kidState, active, reduce, onExplain }: Live
             style={({ pressed }) => ({ position: 'absolute', left: boxR.x, top: boxR.y, width: boxR.w, height: boxR.h, flexDirection: rtl ? 'row-reverse' : 'row',
               alignItems: 'center', gap: 10, paddingHorizontal: 12, borderRadius: 4, borderWidth: 2, borderColor: voice && voice.tone === 'no' ? b.no : b.copper,
               backgroundColor: b.chip, transform: [{ translateY: pressed ? 1 : 0 }] })}>
-            <RNText style={[{ position: 'absolute', top: 3, color: b.silkDim, fontSize: 8, fontFamily: mono, fontWeight: '700' }, rtl ? { right: 6 } : { left: 6 }]}>IC1</RNText>
+            <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} style={[{ position: 'absolute', top: 3, color: b.silkDim, fontSize: 8, fontFamily: mono, fontWeight: '700' }, rtl ? { right: 6 } : { left: 6 }]}>IC1</RNText>
             <View style={[{ position: 'absolute', top: 6, width: 8, height: 8, borderRadius: 2,
               backgroundColor: voice && voice.tone === 'no' ? b.no : b.yes, opacity: voice ? 1 : 0.55 }, rtl ? { left: 7 } : { right: 7 }]} />
             <View style={{ width: 40, height: 40, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="shield" size={24} color={b.silk} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <RNText numberOfLines={1} style={{ color: b.silk, fontSize: 15, lineHeight: 19, textAlign: rtl ? 'right' : 'left', ...font(700) }}>{t('lvBox')}</RNText>
-              <RNText numberOfLines={2} style={{ color: voice && voice.tone === 'no' ? '#FFC2BC' : b.silkDim, fontSize: 12, lineHeight: 16,
+              <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={1} style={{ color: b.silk, fontSize: 15, lineHeight: 19, textAlign: rtl ? 'right' : 'left', ...font(700) }}>{t('lvBox')}</RNText>
+              <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} numberOfLines={2} style={{ color: voice && voice.tone === 'no' ? '#FFC2BC' : b.silkDim, fontSize: 12, lineHeight: 16,
                 textAlign: rtl ? 'right' : 'left', ...font(400) }} testID="live-box-voice">{boxSub}</RNText>
             </View>
           </Pressable>
@@ -415,9 +421,9 @@ export function LiveBoard({ live, m, kidState, active, reduce, onExplain }: Live
             style={({ pressed }) => ({ position: 'absolute', left: net.x, top: net.y, width: net.w, height: net.h, flexDirection: rtl ? 'row-reverse' : 'row',
               alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 4, borderWidth: 2, borderColor: b.netEdge, backgroundColor: b.net,
               transform: [{ translateY: pressed ? 1 : 0 }] })}>
-            <RNText style={[{ position: 'absolute', top: 3, color: '#A9B4D6', fontSize: 8, fontFamily: mono, fontWeight: '700' }, rtl ? { right: 6 } : { left: 6 }]}>J1</RNText>
+            <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} style={[{ position: 'absolute', top: 3, color: '#A9B4D6', fontSize: 8, fontFamily: mono, fontWeight: '700' }, rtl ? { right: 6 } : { left: 6 }]}>J1</RNText>
             <Icon name="globe" size={20} color={b.silk} />
-            <RNText style={{ color: b.silk, fontSize: 14.5, ...font(700) }}>{t('lvNet')}</RNText>
+            <RNText maxFontSizeMultiplier={BOARD_TEXT_MAX} style={{ color: b.silk, fontSize: 14.5, ...font(700) }}>{t('lvNet')}</RNText>
           </Pressable>
 
           <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden

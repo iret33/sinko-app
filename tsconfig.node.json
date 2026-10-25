@@ -13,5 +13,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["mock/**/*.mts", "scripts/**/*.mts"]
+  "include": ["mock/**/*.mts", "mock/**/*.ts", "scripts/**/*.mts"]
 }

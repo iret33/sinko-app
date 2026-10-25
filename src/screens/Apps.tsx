@@ -11,7 +11,7 @@ import { listText } from '../i18n/format';
 import { boxFeatures } from '../state/compat';
 import { actionKey } from '../state/controls';
 import type { ServiceEntry } from '../state/model';
-import { Button, Notice, Screen, Section, Text, font, radius, space, useTheme } from '../ui';
+import { Button, Notice, Screen, Section, Text, font, radius, space, useLargeText, useTheme } from '../ui';
 import { useBox } from './boxParts';
 import { SessionToast } from './setupParts';
 
@@ -21,23 +21,25 @@ function svcName(s: { name: string; ar: string }): string { return getLang() ===
 /** One app (the page's .tile): a toggle button; blocked, it is struck through on coral. */
 function Tile({ s, locked, busy, working, onPress }: { s: ServiceEntry; locked: boolean; busy: boolean; working: boolean; onPress: () => void }) {
   const { c } = useTheme();
+  const large = useLargeText();
   const name = svcName(s.meta);
   const state = t(s.blocked ? 'blocked' : 'allowed');
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name + ', ' + state} accessibilityHint={locked ? undefined : t(s.blocked ? 'svcAllowHint' : 'svcBlockHint')}
       accessibilityState={{ selected: s.blocked, disabled: locked || busy, busy: working }} disabled={locked || busy} onPress={onPress}
       testID={'svc-' + s.meta.id}
-      style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.sm + 2,
+      style={({ pressed }) => ({ flexBasis: large ? '100%' : '47%', flexGrow: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.sm + 2,
         paddingVertical: space.sm + 2, paddingHorizontal: space.md, borderRadius: radius.lg, borderWidth: 1,
         borderColor: s.blocked ? 'transparent' : c.line, backgroundColor: s.blocked ? c.coralSoft : c.surface,
         opacity: locked ? 0.55 : busy && !working ? 0.7 : pressed ? 0.75 : 1 })}>
       <View style={{ width: 36, height: 36, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center',
         backgroundColor: s.meta.color || '#667', opacity: s.blocked ? 0.55 : 1 }}>
         {working ? <ActivityIndicator color="#FFFFFF" size="small" />
-          : <RNText style={{ color: '#FFFFFF', fontSize: 13, letterSpacing: 0.3, writingDirection: 'ltr', ...font(700) }}>{monogram(s.meta.name)}</RNText>}
+          : <RNText maxFontSizeMultiplier={1.3} style={{ color: '#FFFFFF', fontSize: 13, letterSpacing: 0.3, writingDirection: 'ltr', ...font(700) }}>
+            {monogram(s.meta.name)}</RNText>}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <RNText numberOfLines={1} style={{ color: c.ink, fontSize: 15, lineHeight: 20, ...font(600),
+        <RNText numberOfLines={2} style={{ color: c.ink, fontSize: 15, lineHeight: 20, ...font(600),
           textDecorationLine: s.blocked ? 'line-through' : 'none', textDecorationColor: c.coral }}>{name}</RNText>
         <RNText style={{ color: s.blocked ? c.coralInk : c.lagoonInk, fontSize: 12.5, ...font(600) }}>{state}</RNText>
       </View>

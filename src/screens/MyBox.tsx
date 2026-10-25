@@ -9,9 +9,9 @@ import { View } from 'react-native';
 
 import { baseUrlFor } from '../api';
 import { getLang, t, type Lang } from '../i18n';
-import { ltr } from '../i18n/format';
+import { isolate, ltr } from '../i18n/format';
 import { ALERT_KINDS } from '../state/alerts';
-import { alertSettings, connection, currentMyBox, hosts, language, sessions } from '../state/app';
+import { alertSettings, connection, currentMyBox, demo, hosts, sessions } from '../state/app';
 import { PROBLEM_TEXT } from '../state/auth';
 import { boxFeatures } from '../state/compat';
 import { useLang, useStore } from '../state/hooks';
@@ -19,6 +19,8 @@ import type { MyBoxView } from '../state/myBox';
 import { createStore } from '../state/store';
 import { Button, Card, Field, Notice, Row, Screen, SwitchRow, Text, space } from '../ui';
 import { useBox } from './boxParts';
+import { askLanguage } from './common';
+import { useDemo } from './demoParts';
 import {
   AboutCard, AddressesCard, BackupCard, CounterCard, HealthCard, LearnCard, PasswordCard, PowerCard, UpdatesCard, openInApp,
 } from './myBoxParts';
@@ -26,17 +28,16 @@ import { SessionToast } from './setupParts';
 
 const EMPTY = createStore<MyBoxView | null>(null);
 
-/** The language: the phone's by default (the page's language switch). Choosing another starts the app again in it. */
+/** The language: the phone's by default (the page's language switch). Choosing another starts the app again in it, once the parent says so. */
 function LanguageCard() {
   useLang();
-  const pick = (l: Lang) => { if (l !== getLang()) void language.choose(l); };
   return (
     <Card title={t('language')}>
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        {(['en', 'ar'] as const).map((l) => (
-          <View key={l} style={{ flex: 1 }}>
-            <Button label={l === 'en' ? t('langEnglish') : t('langArabic')} kind={getLang() === l ? 'primary' : 'plain'} onPress={() => pick(l)}
-              testID={'lang-' + l} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }} accessibilityRole="radiogroup">
+        {(['en', 'ar'] as const).map((l: Lang) => (
+          <View key={l} style={{ flexGrow: 1, flexBasis: 140 }}>
+            <Button label={l === 'en' ? t('langEnglish') : t('langArabic')} kind={getLang() === l ? 'primary' : 'plain'} onPress={() => askLanguage(l)}
+              role="radio" selected={getLang() === l} hint={getLang() === l ? undefined : t('langRestart')} testID={'lang-' + l} />
           </View>
         ))}
       </View>
@@ -92,7 +93,8 @@ function AlertsCard() {
   const on = ALERT_KINDS.filter((k) => settings[k]).length;
   const line = on ? t('alertsCardOn', { n: on }) : t('alertsCardOff');
   return (
-    <Card title={t('alertsTitle')} onPress={() => router.push('/box/alerts')} label={t('alertsTitle') + ', ' + line} testID="alerts-card">
+    <Card title={t('alertsTitle')} onPress={() => router.push('/box/alerts')} label={t('alertsTitle') + ', ' + line}
+      hint={t('hintOpens', { s: t('alertsTitle') })} testID="alerts-card">
       <Text variant="small">{line}</Text>
     </Card>
   );
@@ -108,6 +110,7 @@ export function MyBox() {
   const { session, view } = useBox();
   const params = useLocalSearchParams<{ card?: string }>();
   const current = useStore(connection.current);
+  const inDemo = useDemo();
   const my = session ? currentMyBox() : null;
   const v = useStore(my ? my.view : EMPTY);
   const [visits, setVisits] = useState(0);
@@ -132,28 +135,40 @@ export function MyBox() {
       <HealthCard v={v} info={info} serverNow={serverNow} clockOffsetMs={client.clock.offsetMs} />
       {params.card === 'learn' ? null : learned}
       <AddressesCard v={v} info={info} host={box.host} session={session} />
-      <PasswordCard key={visits} my={my} v={v} />
+      {inDemo ? null : <PasswordCard key={visits} my={my} v={v} />}
       <BackupCard my={my} v={v} />
       <PowerCard my={my} v={v} />
       {m && info && info.counter === true ? <CounterCard my={my} v={v} /> : null}
       <AboutCard v={v} />
 
       <LanguageCard />
-      <SignInCard boxId={box.id} />
-      <AlertsCard />
+      {inDemo ? <Notice testID="demo-not-here">{t('demoNotHere')}</Notice> : (
+        <>
+          <SignInCard boxId={box.id} />
+          <AlertsCard />
+        </>
+      )}
       <Card title={t('helpTitle')}>
         <Button kind="plain" label={t('routerTitle')} onPress={() => router.push('/setup/router')} testID="help-router" />
         <Button kind="plain" label={t('byHandTitle')} onPress={() => router.push('/setup/by-hand')} testID="help-by-hand" />
       </Card>
-      <Card title={t('advanced')}>
-        <Text variant="small">{t('myBoxAdvancedNote')}</Text>
-        <Button kind="plain" icon="external" label={t('advanced')} onPress={() => openAdvanced(box.host)} testID="advanced" />
-      </Card>
+      {inDemo ? null : (
+        <Card title={t('advanced')}>
+          <Text variant="small">{t('myBoxAdvancedNote')}</Text>
+          <Button kind="plain" icon="external" label={t('advanced')} onPress={() => openAdvanced(box.host)} testID="advanced" />
+        </Card>
+      )}
       <Card title={t('boxSection')}>
-        <Row label={t('boxName')} value={box.name || t('appName')} />
+        <Row label={t('boxName')} value={box.name ? isolate(box.name) : t('appName')} />
         <Row label={t('boxAddress')} value={ltr(box.host)} testID="home-address" />
-        <Button kind="plain" label={t('otherBox')} onPress={() => connection.findAgain()} testID="settings-other-box" />
-        <Button kind="plain" label={t('signOut')} onPress={() => { void connection.signOut(); }} testID="sign-out" />
+        {inDemo ? (
+          <Button kind="plain" label={t('demoLeave')} hint={t('demoLeaveHint')} onPress={() => { void demo.leave(); }} testID="settings-leave-demo" />
+        ) : (
+          <>
+            <Button kind="plain" label={t('otherBox')} onPress={() => connection.findAgain()} testID="settings-other-box" />
+            <Button kind="plain" label={t('signOut')} onPress={() => { void connection.signOut(); }} testID="sign-out" />
+          </>
+        )}
       </Card>
       {__DEV__ && m ? (
         <Card title={t('devState')}>

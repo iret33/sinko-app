@@ -76,6 +76,15 @@ export interface Connection {
   /** The parent chose this box's password in this app a moment ago (the guided setup opens once, then): true once, then false. */
   takeFreshClaim(boxId: string): boolean;
   /**
+   * "Try without a box" (src/state/demo.ts): the demo box takes the selected box's place, through its own fetch() and host rule, so nothing
+   * goes to the network. It is signed in at once, its session kept in memory only, and it is never added to the boxes list.
+   */
+  enterDemo(demo: DemoTransport): Promise<void>;
+  /** Out of the demo: the saved box is selected again (not checked), and the find screen shows. */
+  leaveDemo(): Promise<void>;
+  /** The demo box is the selected one. */
+  inDemo(): boolean;
+  /**
    * While My box is in front it decides what a lost session means (Sinko web/pb-box.js sessionLost, line 1167): a request whose session
    * could not be renewed calls `handler` instead of ending the session. null gives the decision back.
    */
@@ -87,6 +96,9 @@ export interface Connection {
    */
   changePassword(password: string, patch: () => Promise<unknown>): Promise<void>;
 }
+
+/** What the demo box gives the connection instead of the phone's network: the box, its fetch(), its host rule and its session. */
+export interface DemoTransport { box: Box; fetch: typeof fetch; hosts: HostGuard; sid: string }
 
 export interface ConnectionDeps {
   boxes: BoxesStore;
@@ -120,6 +132,7 @@ export function createConnection(deps: ConnectionDeps): Connection {
   let freshClaim = '';                // the box whose password was chosen in this app, until the guided setup has opened for it
   let lostHandler: (() => void) | null = null;
   let changingPassword = false;       // My box is changing the password: Pi-hole is about to end every session
+  let demo: DemoTransport | null = null;    // the demo box is the selected one
 
   function need(): { box: Box; client: Client } {
     const c = current.get();
@@ -131,9 +144,11 @@ export function createConnection(deps: ConnectionDeps): Connection {
     gate.set(g);
   }
 
-  async function connect(box: Box | null): Promise<void> {
+  async function connect(box: Box | null, via?: DemoTransport): Promise<void> {
+    demo = via || null;
     if (!box) { setActiveClient(null); current.set({ box: null, client: null, session: null }); return; }
-    await sessions.restore(box.id);
+    if (via) sessions.state.update((s) => ({ ...s, [box.id]: via.sid }));       // memory only: nothing of the demo is kept on the phone
+    else await sessions.restore(box.id);
     totp = false; silentBlocked = false; lastSilentAt = 0;
     const client = createClient({
       baseUrl: () => baseUrlFor(box.host),
@@ -145,10 +160,10 @@ export function createConnection(deps: ConnectionDeps): Connection {
         if (lostHandler) lostHandler(); else void endSession();
       },
       onAnswer: (status) => { if (status === 0) lastSilentAt = now(); },
-      hosts,
-      fetch: deps.fetch,
+      hosts: via ? via.hosts : hosts,
+      fetch: via ? via.fetch : deps.fetch,
     });
-    const session = createBoxSession(client, { onLoaded: () => { void boxes.seen(box.id); } });
+    const session = createBoxSession(client, { onLoaded: via ? undefined : () => { void boxes.seen(box.id); } });
     setActiveClient(client);
     current.set({ box, client, session });
   }
@@ -233,7 +248,7 @@ export function createConnection(deps: ConnectionDeps): Connection {
       setGate({ phase: 'unreachable', message: e instanceof Error ? e.message : String(e) });
       return;
     }
-    void refreshIdentity(client, box).catch(() => undefined);
+    if (!demo) void refreshIdentity(client, box).catch(() => undefined);
     if (access.kind === 'open') { setGate({ phase: 'claim' }); return; }
     if (access.kind === 'notInstalled') {
       const since = before.phase === 'notInstalled' ? before.since : now();
@@ -373,8 +388,17 @@ export function createConnection(deps: ConnectionDeps): Connection {
     async address() {
       const box = current.get().box;
       const p = box ? parseHost(baseUrlFor(box.host)) : null;
-      return p ? hosts.address(p.host).catch(() => '') : '';
+      return p ? (demo ? demo.hosts : hosts).address(p.host).catch(() => '') : '';
     },
+    async enterDemo(via) {
+      await connect(via.box, via);
+      await check();
+    },
+    async leaveDemo() {
+      await connect(boxes.active());
+      setGate({ phase: 'find' });
+    },
+    inDemo: () => demo !== null,
     takeFreshClaim(boxId) {
       if (!freshClaim || freshClaim !== boxId) return false;
       freshClaim = '';

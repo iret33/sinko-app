@@ -1,4 +1,4 @@
-// My box (src/state/myBox.ts) against the development box, which plays the scheduler's side of the request protocol (mock/scheduler.mts):
+// My box (src/state/myBox.ts) against the development box, which plays the scheduler's side of the request protocol (mock/scheduler.ts):
 // Update now followed to the end (the box goes quiet while it installs, then runs and says the new version), Check again while the box is
 // offline, a restart (the box goes away and comes back, and the app signs in again with the note), a restart nobody picks up, and backups:
 // one restored as it was, a file that is not a backup, and a backup without Sinko's groups, which the safety copy undoes.

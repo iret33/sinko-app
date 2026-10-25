@@ -31,7 +31,7 @@ export const appEn = {
   manualChecking: 'Checking {host}…',
   manualNothing: 'No Sinko box answered at {host}. Check the address, and that this phone is on the same Wi‑Fi as the box.',
   oldBoxTitle: 'This box needs Sinko 3',
-  oldBox: '{host} answers like Pi-hole, but not like Sinko 3.0 or later, which this app needs. It is Pi-hole without Sinko, or Sinko from before 3.0. Open http://{host}/ in the phone’s browser: if the page has My box, choose My box, then Update now. If it has no My box, Sinko on it is older than 3.0 and its page cannot update it: whoever set up the box updates it on the box, with the install command from the Sinko website.',
+  oldBox: '{host} answers like Pi-hole, but not like Sinko 3.0 or later, which this app needs. It is Pi-hole without Sinko, or Sinko from before 3.0. Open {url} in the phone’s browser: if the page has My box, choose My box, then Update now. If it has no My box, Sinko on it is older than 3.0 and its page cannot update it: whoever set up the box updates it on the box, with the install command from the Sinko website.',
   notWifiTitle: 'Join your home Wi‑Fi',
   notWifi: 'Setting up needs this phone on the same Wi‑Fi as the box: on mobile data the app cannot see it. Turn on Wi‑Fi, join your home network, then look again.',
   localDeniedTitle: 'Let Sinko use your home network',
@@ -224,6 +224,31 @@ export const appEn = {
   ntfUpdateBody: 'Open My box to update.',
   ntfDeviceTitle: 'New device on your Wi‑Fi',
   ntfDeviceBody: '{n} joined your Wi‑Fi. Add it as a child’s device?',
+
+  // ---- changing the language: the layout changes direction, which needs the app to start again
+  langSwitchTitle: 'Switch the app to {lang}?',
+  langSwitchBody: 'The app starts again to change its language and the direction of its screens. Nothing on the box changes.',
+  langSwitchGo: 'Start again',
+
+  // ---- what screen readers hear a control does, where its name alone does not say
+  hintHomework: 'Starts Homework now',
+  hintTimer: 'Opens the timer',
+  hintOpens: 'Opens {s}',
+  hintConnect: 'Connects to this box',
+  hintAsksFirst: 'Asks you first',
+  hintPick: 'Opens the list of files on this phone',
+
+  // ---- the demo ("Try without a box"): a pretend box in the app's memory
+  demoTry: 'Try without a box',
+  demoTryNote: 'No box yet? See how the app works with a pretend one. Nothing leaves this phone.',
+  demoTryHint: 'Opens the app with a pretend box',
+  demoBadge: 'Demo',
+  demoBanner: 'A pretend box. Nothing here reaches a real one.',
+  demoLeave: 'Leave the demo',
+  demoLeaveShort: 'Leave',
+  demoLeaveHint: 'Goes back to finding your box',
+  demoNotHere: 'The parent password, Keep me signed in, the alerts and Pi-hole’s own page need a real box, so the demo leaves them out.',
+  demoWidget: 'The demo is on. Leave it to control your own box.',
 } as const;
 
 export type AppKey = keyof typeof appEn;

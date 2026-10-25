@@ -57,15 +57,17 @@ export function Hero({ m, controls, busy, action, onReload }:
       backgroundColor: to, experimental_backgroundImage: `linear-gradient(140deg, ${from} 0%, ${to} 100%)`,
       boxShadow: '0 10px 28px rgba(18,44,41,0.12)' }}>
       <View accessible accessibilityLiveRegion="polite" accessibilityLabel={[text.kicker, text.title].join(', ')} style={{ gap: space.xs }}>
-        <RNText style={[white, { fontSize: 14, opacity: 0.8, ...font(600) }]} testID="hero-kicker">{text.kicker}</RNText>
-        <RNText style={[white, { fontSize: type.hero, lineHeight: 42, ...font(700) }]} testID="hero-title">{text.title}</RNText>
+        {/* 0.92: a softer white that still reads at 4.5:1 on the lightest end of every hero (src/ui/palette.ts, test/contrast.test.ts). */}
+        <RNText style={[white, { fontSize: 14, opacity: 0.92, ...font(600) }]} testID="hero-kicker">{text.kicker}</RNText>
+        <RNText maxFontSizeMultiplier={2} style={[white, { fontSize: type.hero, lineHeight: 42, ...font(700) }]} testID="hero-title">{text.title}</RNText>
       </View>
       {h.kind === 'timer' ? (
         <RNText accessibilityLabel={t('heroClockLabel', { t: fmtClock(left) })} accessibilityRole="timer" testID="hero-clock"
+          maxFontSizeMultiplier={1.6} numberOfLines={1} adjustsFontSizeToFit
           style={[white, { fontSize: type.clock, lineHeight: 60, marginTop: space.sm, fontVariant: ['tabular-nums'], writingDirection: 'ltr',
             alignSelf: 'flex-start', ...font(700) }]}>{fmtClock(left)}</RNText>
       ) : null}
-      <RNText style={[white, { fontSize: type.body, lineHeight: 22, opacity: 0.88, marginTop: space.sm, ...font(400) }]} testID="hero-sub">{text.sub}</RNText>
+      <RNText style={[white, { fontSize: type.body, lineHeight: 22, opacity: 0.92, marginTop: space.sm, ...font(400) }]} testID="hero-sub">{text.sub}</RNText>
       <View style={{ marginTop: space.lg, alignItems: 'flex-start' }}>
         <Button kind="hero" label={text.button} onPress={press} disabled={busy} busy={action === actionKey.hero}
           tone={tone === 'off' || tone === 'block' ? c.night : '#17302E'} testID="hero-button" />

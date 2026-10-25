@@ -1,0 +1,19 @@
+Sinko is the companion app for a Sinko box: a small computer (for example an Orange Pi Zero 3) on the parent's home network that runs Sinko, free software built on Pi-hole (github.com/iret33/sinko). The app finds the box on the home Wi-Fi and controls it there, over the local network. There is no account, no server of ours and no sign-in to any online service.
+
+HOW TO REVIEW WITHOUT A BOX
+On the first screen ("Find your Sinko box"), scroll to the bottom and tap "Try without a box". The app then runs against a pretend box that lives inside the app, and a "Demo" banner stays at the top of every screen. Every screen and control works: Home (turn the internet off and on, Homework, Free time, Offline break, bedtime), Apps, Devices, Activity (the live picture, with traffic made up by the pretend box) and My box (updates, the box's health, backups, restart). The demo sends nothing over any network, so it also works in airplane mode. "Leave" in the banner, or My box > Leave the demo, goes back to the first screen. Changing the language (My box > Language, or the language link on the first screen) restarts the app, after asking, in Arabic or English, and comes back to the demo.
+
+LOCAL NETWORK PERMISSION
+When the first screen opens, iOS asks for Local Network access. The app uses it to find the box (Bonjour services _sinko._tcp and _http._tcp, the name sinko.local, and the addresses of the Wi-Fi) and to talk to it in plain HTTP, as the box's own web page does. The app's code sends requests only to private home-network addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16). The demo does not need the permission: you can tap "Don't Allow" and still try it.
+
+BACKGROUND AND NOTIFICATIONS
+Alerts are off until the parent switches one on (My box > Alerts; not shown in the demo). Then the phone looks at the box in the background (BGTaskScheduler, through expo-background-task) only while it is on the box's Wi-Fi, and shows local notifications. There is no push service.
+
+ENCRYPTION
+The app uses only the system's own networking (HTTP to the box on the home network, and HTTPS to api.github.com through the system for the optional update alert), so ITSAppUsesNonExemptEncryption is NO.
+
+PRIVACY
+The app collects no data (Data Not Collected). Privacy statement: [URL where docs/privacy-app.md is published].
+
+CONTACT
+[Maintainer's name, email and phone for App Review.]

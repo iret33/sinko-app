@@ -11,7 +11,7 @@
 //   queries       a device can ask the box something: the query is in /api/queries at once, and its lastQuery moves only when asked.
 //   privacy       FTL's privacy levels (1 hides domains, 2 clients too, 3 every query) and Pi-hole's blocking switched off, as FTL answers them.
 //   scheduler     timers end and bedtime switches like bin/sinko Controller.tick, and update, check, restart and shut-down requests get the
-//                 outcome picked in the dev menu (mock/scheduler.mts).
+//                 outcome picked in the dev menu (mock/scheduler.ts).
 //   /api/info/client  can answer an address that is not a child's device.
 //   the clock     the Date header (and box.json) can be skewed, box.json's heartbeat made late, and the box made to stop answering.
 //
@@ -22,7 +22,7 @@ import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { defaultConfig, Scheduler, type SchedulerConfig } from './scheduler.mts';
+import { defaultConfig, Scheduler, type SchedulerConfig } from './scheduler.ts';
 import { Admin, json, request } from './upstream.mts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

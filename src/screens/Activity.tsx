@@ -22,11 +22,18 @@ import { SessionToast } from './setupParts';
 const HOLD_MS = 14000, STAT_HOLD_MS = 16000;
 type StatName = 'checked' | 'stopped' | 'share';
 
-/** The colour of a device's state (the page's .st-* classes, on the light card instead of the board). */
+/** The colour of a device's state (the page's .st-* classes, on the light card instead of the board): its dot. */
 function stateColor(st: DeviceStateName, c: Palette): string {
   if (st === 'active') return c.lagoon;
   if (st === 'paused' || st === 'offline') return c.night2;
   if (st === 'overridden' || st === 'unreachable') return c.warn;
+  return c.ink2;
+}
+/** The words of a state, in a colour of the same family that reads at 4.5:1 on the card in both schemes (test/contrast.test.ts). */
+function stateInk(st: DeviceStateName, c: Palette): string {
+  if (st === 'active') return c.lagoonInk;
+  if (st === 'paused' || st === 'offline') return c.nightInk;
+  if (st === 'overridden' || st === 'unreachable') return c.duneInk;
   return c.ink2;
 }
 
@@ -48,7 +55,7 @@ function KidRow({ k, st, open, onPress, first }: { k: PicKid; st: DeviceStateNam
           <RNText numberOfLines={1} style={{ color: c.ink, fontSize: type.body, ...font(600) }}>{isolate(name)}</RNText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stateColor(st, c) }} />
-            <RNText style={{ color: stateColor(st, c), fontSize: type.small, ...font(600) }} testID={'live-kid-state-' + k.key}>{state}</RNText>
+            <RNText style={{ color: stateInk(st, c), fontSize: type.small, ...font(600) }} testID={'live-kid-state-' + k.key}>{state}</RNText>
           </View>
         </View>
       </View>

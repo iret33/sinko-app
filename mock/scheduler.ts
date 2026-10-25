@@ -2,7 +2,14 @@
 // switches the internet off and on) and the request protocol of docs/maintainers/architecture.md (update, check, restart, shut down), with
 // outcomes picked from the dev menu. Modelled on SchedulerSim in tests/mock_pihole.py and on bin/sinko, NOT on the app's own code, so a
 // mistake in the app is not copied into the mock that tests it.
-import type { Admin } from './upstream.mts';
+//
+// A plain .ts file with no Node imports, so the app's demo box (src/demo/box.ts) plays the scheduler with this same code, in memory; Node
+// runs it as an ES module (mock/package.json).
+
+/** Where the scheduler reads and writes the box: the proxy's admin session at the mock (upstream.mts Admin), or the demo box itself. */
+export interface Caller {
+  call(method: string, path: string, body?: unknown): Promise<unknown>;
+}
 
 type Dict = Record<string, unknown>;
 type Group = { id: number; name: string; enabled: boolean; comment: string | null };
@@ -98,7 +105,7 @@ export function inSchedule(sched: unknown, day: number, minute: number): boolean
 }
 
 export class Scheduler {
-  admin: Admin;
+  admin: Caller;
   box: Box;
   config: SchedulerConfig;
   services: string[] = [];
@@ -108,7 +115,7 @@ export class Scheduler {
   private ticker: ReturnType<typeof setInterval> | null = null;
   private busy: Promise<void> = Promise.resolve();
 
-  constructor(admin: Admin, box: Box, config: SchedulerConfig) { this.admin = admin; this.box = box; this.config = config; }
+  constructor(admin: Caller, box: Box, config: SchedulerConfig) { this.admin = admin; this.box = box; this.config = config; }
 
   note(what: string): void {
     this.log.push({ at: Math.round(this.box.now()), what });

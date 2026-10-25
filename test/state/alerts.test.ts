@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createHostGuard } from '../../src/api';
 import { G, defaultState, type Device } from '../../src/core';
 import { setLang, t } from '../../src/i18n';
+import { ltr } from '../../src/i18n/format';
 import {
   ALERTS_KEY, DEVICES_PER_LOOK, GITHUB_EVERY_MS, LATE_APART_MS, NOTICE_ID, askGitHub, atHome, attentionStep, clockStep, createAlertSettings,
   deviceStep, freshState, offlineStep, readState, releaseVersion, runChecks, sameSlash24, updateStep, writeState,
@@ -318,7 +319,7 @@ test('an update, signed out: version.txt against GitHub\'s latest, GitHub asked 
   assert.deepEqual(r.said, [NOTICE_ID.update]);
   assert.deepEqual(r.requests, ['GET /pb/box.json', 'GET /pb/version.txt', 'GET github']);
   const n = p.notes[p.notes.length - 1];
-  assert.deepEqual([n.title, n.url], [t('boxAvailable', { v: '9.9.9' }), 'sinko://box']);
+  assert.deepEqual([n.title, n.url], [t('boxAvailable', { v: ltr('9.9.9') }), 'sinko://box']);      // the version left to right in Arabic too
   p.now += 60 * MIN;
   r = await p.look();
   assert.deepEqual(r.said, [], 'once per version');
@@ -339,7 +340,7 @@ test('an update, signed in: update.latest from pb-state; GitHub is not asked', a
     const r = await p.look();
     assert.equal(r.session, 'stored');
     assert.deepEqual(r.said, [NOTICE_ID.update]);
-    assert.equal(p.notes[p.notes.length - 1].title, t('boxAvailable', { v: '9.0.0' }));
+    assert.equal(p.notes[p.notes.length - 1].title, t('boxAvailable', { v: ltr('9.0.0') }));
     assert.ok(!r.requests.includes('GET github') && !r.requests.includes('GET /pb/version.txt'), r.requests.join());
   } finally {
     await editState(p.sid, (st) => { st.update = defaultState().update; });

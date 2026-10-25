@@ -54,7 +54,7 @@ function DeviceRow({ k, mine, nowSec, controls, busy, action }:
         <Button kind="plain" small icon={k.paused ? 'resume' : 'pause'} label={t(k.paused ? 'resume' : 'pause')}
           accessibilityLabel={t(k.paused ? 'resume' : 'pause') + ' ' + name} disabled={busy} busy={action === actionKey.pause(k.row.client)}
           onPress={() => { if (controls) void controls.togglePause(k.row.client); }} testID={'pause-' + k.row.client} />
-        <IconButton icon="remove" label={t('remove') + ' ' + name} disabled={busy} busy={action === actionKey.remove(k.row.client)}
+        <IconButton icon="remove" label={t('remove') + ' ' + name} hint={t('hintAsksFirst')} disabled={busy} busy={action === actionKey.remove(k.row.client)}
           onPress={remove} testID={'remove-' + k.row.client} />
       </View>
     </Card>

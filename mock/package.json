@@ -1,0 +1,5 @@
+{
+  "//": "The development box is plain Node ES modules: its .ts files (scheduler.ts, shared with the app's demo box) are ES modules too.",
+  "private": true,
+  "type": "module"
+}

@@ -128,7 +128,8 @@ export function weekdayNames(short: boolean): string[] {
 export function zoneNote(info: BoxInfo | null, phoneOffsetMin: number, nowSec: number, loc: string): string {
   const z = zoneInfo(info, phoneOffsetMin);
   const now = latinDigits(boxWallTime(info, nowSec, loc));
-  if (z.kind === 'utc') return phoneOffsetMin !== 0 && now ? t('bedBoxUtc', { t: ltr(now) }) : '';
-  if (z.kind === 'zone' && z.differs === true && now) return t('bedBoxClock', { z: ltr(z.label), t: ltr(now) });
+  // A time of day keeps the direction of its own words (Arabic writes "03:28 م": forced left to right, the م would come first).
+  if (z.kind === 'utc') return phoneOffsetMin !== 0 && now ? t('bedBoxUtc', { t: isolate(now) }) : '';
+  if (z.kind === 'zone' && z.differs === true && now) return t('bedBoxClock', { z: ltr(z.label), t: isolate(now) });
   return '';
 }

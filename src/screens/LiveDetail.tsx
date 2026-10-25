@@ -13,7 +13,7 @@ import { t } from '../i18n';
 import { fmtNum, relTime } from '../i18n/format';
 import { currentLive } from '../state/app';
 import { useLang } from '../state/hooks';
-import { Header, Screen, Section, Text, font, radius, space, type, useTheme } from '../ui';
+import { Header, Screen, Section, Text, font, radius, space, type, useLargeText, useTheme } from '../ui';
 
 const CHART_H = 84;
 
@@ -58,9 +58,10 @@ function Hours({ hours }: { hours: HourBucket[] }) {
 /** One of the page's .fact tiles. */
 function Fact({ label, value }: { label: string; value: string }) {
   const { c } = useTheme();
+  const large = useLargeText();
   return (
     <View accessible accessibilityLabel={label + ', ' + value}
-      style={{ flexBasis: '47%', flexGrow: 1, gap: 1, paddingVertical: space.sm + 2, paddingHorizontal: space.md, borderRadius: 14, backgroundColor: c.surface,
+      style={{ flexBasis: large ? '100%' : '47%', flexGrow: 1, gap: 1, paddingVertical: space.sm + 2, paddingHorizontal: space.md, borderRadius: 14, backgroundColor: c.surface,
         borderWidth: 1, borderColor: c.line }}>
       <RNText style={{ color: c.ink, fontSize: 20, lineHeight: 26, fontVariant: ['tabular-nums'], writingDirection: 'ltr', textAlign: 'left', ...font(700) }}>{value}</RNText>
       <RNText style={{ color: c.ink2, fontSize: 12.5, lineHeight: 17, ...font(400) }}>{label}</RNText>

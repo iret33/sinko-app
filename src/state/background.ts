@@ -15,7 +15,7 @@ import { isDevBuild } from '../api';
 import { getLang, guessLang, setLang, t } from '../i18n';
 import { publish, redraw } from '../widgets';
 import { anyAlert, askGitHub, runChecks, type AlertKind, type AlertNotice, type CheckReport } from './alerts';
-import { alertSettings, boxes, connection, hosts } from './app';
+import { alertSettings, boxes, connection, demo, hosts } from './app';
 import { createBoxesStore } from './boxes';
 import { LANG_KEY } from './language';
 import { network } from './native';
@@ -151,7 +151,7 @@ export async function setAlert(kind: AlertKind, on: boolean): Promise<Permission
 let lastOpen = 0;
 /** The same look as the app opens or comes back to the front (at most every 10 minutes; `now` for a switch just turned on). */
 export async function openCheck(now?: boolean): Promise<CheckReport | null> {
-  if (!anyAlert(alertSettings.state.get())) return null;
+  if (!anyAlert(alertSettings.state.get()) || demo.active.get()) return null;      // the demo makes no request to anything
   if (!now && Date.now() - lastOpen < OPEN_EVERY_MS) return null;
   lastOpen = Date.now();
   return check().catch(() => null);
@@ -167,7 +167,7 @@ export async function startBackground(): Promise<void> {
 /** Feeds the widgets from the selected box's loads while the tabs are up; returns stop(). */
 export function feedWidgets(): () => void {
   const { session, client } = connection.current.get();
-  if (!session || !client) return () => undefined;
+  if (!session || !client || connection.inDemo()) return () => undefined;           // the widgets never show the demo box
   return startWidgetFeed({ session, client, publish, boxName: () => { const b = connection.current.get().box; return (b && b.name) || t('appName'); } });
 }
 

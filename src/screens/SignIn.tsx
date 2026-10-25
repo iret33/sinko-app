@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { t } from '../i18n';
+import { isolate, ltr } from '../i18n/format';
 import { connection, sessions } from '../state/app';
 import { PROBLEM_TEXT, problemNeedsCode } from '../state/auth';
 import { useStore } from '../state/hooks';
@@ -42,7 +43,7 @@ export function SignIn({ note, totp }: { note: string; totp: boolean }) {
       <Top title={t('appName')} sub={t('tagline')} />
       {note ? <Notice testID="sign-in-note">{note}</Notice> : null}
       <Text>{t('loginHint')}</Text>
-      {box ? <Text variant="small" testID="sign-in-box">{(box.name || t('appName')) + ' · ' + box.host}</Text> : null}
+      {box ? <Text variant="small" testID="sign-in-box">{(box.name ? isolate(box.name) : t('appName')) + ' · ' + ltr(box.host)}</Text> : null}
       <Field label={t('password')} value={pw} onChangeText={setPw} secureTextEntry textContentType="password" autoComplete="current-password"
         returnKeyType="go" onSubmitEditing={() => { void submit(); }} testID="password" />
       {needCode ? (

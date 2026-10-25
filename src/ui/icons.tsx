@@ -39,8 +39,11 @@ export const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-/** Pointing forward in the reading direction: SF Symbols turn by themselves in Arabic, Material Symbols do not. */
-const MIRRORED: IconName[] = ['forward'];
+/**
+ * Pointing forward in the reading direction: SF Symbols turn by themselves in Arabic (chevron.forward, arrow.up.forward.square), Material
+ * Symbols do not, so they are turned here. Icons of things in the world (a play button, a clock's arrow) are never turned.
+ */
+const MIRRORED: IconName[] = ['forward', 'external'];
 
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color: string }) {
   const n = ICONS[name];

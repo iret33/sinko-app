@@ -9,10 +9,12 @@ import { AppState, I18nManager } from 'react-native';
 
 import { lookupIpv4 } from '../../modules/sinko-net';
 import { createHostGuard, isDevBuild, setDefaultLookup } from '../api';
+import { createDemoBox, DEMO_HOST, DEMO_SID } from '../demo/box';
 import { createAlertSettings } from './alerts';
 import { createBoxesStore } from './boxes';
 import { createConnection } from './connection';
 import { createControls, type Controls } from './controls';
+import { createDemoMode } from './demo';
 import { createDeviceCheck, type DeviceCheck } from './deviceCheck';
 import { createDiscovery } from './discovery';
 import { createLanguage } from './language';
@@ -46,6 +48,10 @@ export const language = createLanguage({
 export const alertSettings = createAlertSettings(AsyncStorage);
 /** What the app was opened for from outside: the widgets' links and the alerts' taps (app/+native-intent.tsx). */
 export const intents = createIntents();
+/** "Try without a box": the app against a pretend box in its own memory (src/state/demo.ts). */
+export const demo = createDemoMode({
+  connection, storage: AsyncStorage, host: DEMO_HOST, sid: DEMO_SID, createBox: (lang) => createDemoBox({ lang }),
+});
 
 /** A new search (the find screen makes one each time it opens). */
 export function newDiscovery() {
@@ -119,8 +125,9 @@ export function newDeviceCheck(): DeviceCheck | null {
   return client ? createDeviceCheck({ call: client.call, clock: client.clock }) : null;
 }
 
-/** At start: the language (and its layout direction, which can restart the app), then the selected box. */
+/** At start: the language (and its layout direction, which can restart the app), then the demo if it was on, else the selected box. */
 export async function boot(): Promise<void> {
   await language.start().catch(() => undefined);
+  if (await demo.restore().catch(() => false)) return;
   await connection.start();
 }

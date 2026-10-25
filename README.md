@@ -3,7 +3,7 @@
 A free app for parents that controls a [Sinko](https://github.com/iret33/sinko) box: the parental-controls page and scheduler on top
 of Pi-hole v6. This repository holds the app; Sinko itself is the source of truth for how a box behaves.
 
-So far it has the way in, the guided setup, the main controls, the live picture, My box and the groundwork. The way in goes from "the app is opened for the first
+So far it has the way in, the guided setup, the main controls, the live picture, My box, widgets and alerts, the demo, and the groundwork. The way in goes from "the app is opened for the first
 time" to "signed in": it finds the box on the home Wi-Fi (Bonjour, `sinko.local`, a scan of the Wi-Fi, or an address typed by hand), lets
 the parent choose the password of a new box or sign in, keeps the session (and, when asked, the password) on the phone, and speaks English
 and Arabic. The guided setup opens right after the password is chosen and stays on Home as the page's checklist until it is done: telling
@@ -45,6 +45,18 @@ the background (expo-background-task: every 15 minutes at the soonest, when the 
 and a handful of requests, and only while it is in the box's /24. A session the look opens (Keep me signed in, only for a new device and only
 when no stored session is valid) is closed before it ends. Nothing leaves the home network but the update alert's question to GitHub
 (`api.github.com`, only while not signed in, at most every 6 hours): the store's privacy label can say "Data Not Collected".
+
+**Try without a box** (the find screen's last link): the whole app against a pretend box that lives in the app's memory (`src/demo/box.ts`),
+with the development box's family, apps and traffic (`src/demo/seed.json`, made by `npm run build-demo`) and the development box's own
+scheduler (`mock/scheduler.ts`, shared). A banner on every screen says so; nothing goes to the network (it works in airplane mode); the widgets
+and the alerts leave it alone. It survives the restart for a language, and Leave goes back to the find screen. Store reviewers use it.
+
+**Arabic and accessibility.** Arabic is laid out right to left; changing the language asks first, then starts the app again. Addresses,
+versions and MAC addresses stay left to right inside Arabic sentences, names and times keep their own direction (`ltr` and `isolate` in
+`src/i18n/format.ts`), and arrows that point the way the text reads turn in Arabic. Every control has a role and a name for VoiceOver and
+TalkBack, and a hint where its name does not say what it does. Reading text grows with Dynamic Type and Android's font size; rows of tiles
+become one a row at the largest sizes. Colours are checked against WCAG's contrast ratios in light and dark (`test/contrast.test.ts`), and
+Reduce Motion stills every animation of the app's own.
 
 Under it: the logic ported from Sinko's page (`src/core`), the API client and its host rule (`src/api`), the data model, the sign-in and the
 controls (`src/state`), the strings (`src/i18n`), the design system (`src/ui`: Sinko's colours, light and dark, IBM Plex Sans Arabic, SF
@@ -140,6 +152,11 @@ npm test
 - `test/core/flows.test.ts`: what My box waits for, every way an update, a check, a restart and a shut-down can go, on a fake clock.
 - `test/i18n.test.ts`: both languages have the same words, every word a screen asks for exists, and the Local Network prompt.
 - `test/content.test.ts`: the router guides are bundled and up to date, and one is shown only once it is filled in.
+- `test/state/demo.test.ts`: the demo box against the app's own connection, model, controls and live picture (the family, the controls, the
+  scheduler ending a timer, the traffic and a child's lookups stopped as Pi-hole stops them, a restart, a backup), demo mode starting,
+  surviving a restart and leaving; and the phone's own fetch() is never called.
+- `test/contrast.test.ts`: every pair of colours the screens draw, light and dark, against WCAG 2.2's ratios. `test/a11y.test.ts`: every
+  control of the screens has a role and a name. `test/store.test.ts`: the store texts within the stores' limits and Sinko's selling guide.
 
 ```bash
 npm run check
@@ -164,6 +181,35 @@ npm run sync-strings
 
 Copies the page's words (English and Arabic) into `src/i18n/sinko-strings.json`.
 
+## The demo box, the icons and the store
+
+```bash
+npm run build-demo
+```
+
+Starts the development box, sets it up as a parent would (two children's devices, three apps blocked, bedtime on school nights, an address the
+box learned) and writes what the app reads to `src/demo/seed.json`, the demo box's data. Run it again when Sinko's catalogue or the mock changes.
+
+```bash
+npm run build-icons
+```
+
+Draws the app's icons (iOS light, dark and tinted; Android adaptive, background and monochrome; the notification icon), the splash and Google
+Play's icon and feature graphics from Sinko's own `web/icon.svg` and wordmarks (macOS: AppKit draws the SVGs). Native config changes need a new
+native build (`npx expo prebuild --clean`, then `npm run ios` / `npm run android`).
+
+```bash
+npm run screenshots
+```
+
+The stores' screenshots through the demo, in English and Arabic, with Maestro (`store/screenshots/demo.yaml`), for every size the stores ask
+for: `store/screenshots/<locale>/<device>/`. It needs Release builds (`npx expo run:ios --configuration Release`, `npx expo run:android
+--variant release`), the iOS Simulators it names, an Android emulator and Maestro with JDK 17 (see the script's header).
+
+`store/` also holds the store texts (`store/drafts`, see its README), the app's privacy statement for the maintainer to publish
+(`store/privacy-app.md`) and Google Play's graphics (`store/assets`). The iOS privacy manifest and `ITSAppUsesNonExemptEncryption` are in
+`app.json` (`ios.privacyManifests`, `ios.config`). What changed, version by version: [CHANGELOG.md](CHANGELOG.md).
+
 ## Router guides
 
 The router screen has room for a guide of its own for the routers Batelco, Zain and stc give to homes: `src/content/routers/<brand>.<lang>.md`,
@@ -182,15 +228,18 @@ npm run build-guides
 | `app/` | Routes (expo-router): `index.tsx` shows the screen of the way in that the connection is at; `(tabs)/` the five tabs once signed in (`home/` with `bedtime`, `apps/`, `devices/`, `activity/`, `box/` with `alerts`), `timer.tsx` the timer sheet, `+native-intent.tsx` the sinko:// links, `live-detail.tsx` the live picture's detail sheet, `setup/` the guided setup (the list, `router`, `by-hand`), `add-device.tsx` adding a child's device. |
 | `src/core` | Sinko's logic, ported from `web/pb-core.js`, `web/pb-box.js` and `web/app.js`. No React. Each function names its original. |
 | `src/api` | `call(method, path, options)`, the box's clock, `ApiError`, and the host rule (`hosts.ts`): only private IPv4 addresses. |
-| `src/state` | The model of a box (`load`, `run`, `putGroup`, `putClient`, `flushDns`, `writeState`), the list of boxes, the sessions, the way in (`connection.ts`, `auth.ts`), finding the box (`discovery.ts`, `native.ts`), what a box's version allows (`compat.ts`), the language (`language.ts`), the guided setup (`setup.ts`), "Check this device" (`deviceCheck.ts`), the main screens' actions (`controls.ts`), the 30-second refresh (`refresh.ts`), what each load is watched for (`watch.ts`: the scheduler silent, requests nobody picks up), the live picture (`live.ts`), My box (`myBox.ts`, with the phone's side of backups in `files.ts`), the widgets' props (`snapshot.ts`, fed by `widgetFeed.ts`), links from outside (`intents.ts`, taken by `app/+native-intent.tsx`) and the alerts (`alerts.ts`, with the phone's side, notifications and the background task, in `background.ts`). |
+| `src/state` | The model of a box (`load`, `run`, `putGroup`, `putClient`, `flushDns`, `writeState`), the list of boxes, the sessions, the way in (`connection.ts`, `auth.ts`), finding the box (`discovery.ts`, `native.ts`), what a box's version allows (`compat.ts`), the language (`language.ts`), the guided setup (`setup.ts`), "Check this device" (`deviceCheck.ts`), the main screens' actions (`controls.ts`), the 30-second refresh (`refresh.ts`), what each load is watched for (`watch.ts`: the scheduler silent, requests nobody picks up), the live picture (`live.ts`), My box (`myBox.ts`, with the phone's side of backups in `files.ts`), the widgets' props (`snapshot.ts`, fed by `widgetFeed.ts`), links from outside (`intents.ts`, taken by `app/+native-intent.tsx`), the alerts (`alerts.ts`, with the phone's side, notifications and the background task, in `background.ts`) and the demo (`demo.ts`). |
 | `src/widgets` | The widgets (expo-widgets): `layouts.ios.tsx` (SwiftUI) and `layouts.android.tsx` (Glance), each one function that runs in the widget's own runtime, and `index.ts`, which gives them their props. |
 | `plugins/` | The app's own config plugin: `with-widget-links.js` (Android widgets' buttons open sinko:// links). |
 | `src/content` | The router guides (`routers/`, bundled into `routers/guides.ts` by `npm run build-guides`) and how they are read (`guide.ts`). |
+| `src/demo` | The demo box (`box.ts`: Pi-hole's API, the traffic and the scheduler, in memory), its data (`seed.json`, from `npm run build-demo`) and its backup file (`zip.ts`). |
 | `src/i18n` | The strings (`en.ts`, `ar.ts`: the page's, then the app's own) and `t()`, the times, lists and day names in words (`format.ts`), and the Intl parts Hermes lacks (`intl.ts`: RelativeTimeFormat, ListFormat and NumberFormat's units, English and Arabic). |
 | `src/ui` | Design tokens (Sinko's colours, light and dark, radii, the font), the components, the icons (SF Symbols on iOS, Material Symbols on Android) and the haptics. |
 | `src/screens` | The screens: find the box, the box does not answer, setup not finished, choose the password, sign in, the five tabs (My box's cards are in `myBoxParts.tsx`), the guided setup, the router guide, Sinko on one device, adding a child's device. |
 | `assets/fonts` | IBM Plex Sans Arabic 400, 600 and 700, the page's font, as TrueType from IBM's release (`@ibm/plex-sans-arabic@1.1.0`), with its licence (`OFL.txt`, SIL Open Font License 1.1). Built into the app by expo-font (`app.json`). |
 | `modules/sinko-net` | The app's own native module (Expo Modules API): the IPv4 addresses a name resolves to, for the host rule. |
 | `locales/` | The Local Network prompt in English and Arabic (iOS). |
-| `mock/` | The development box. |
+| `mock/` | The development box. `scheduler.ts` is shared with the demo box. |
+| `store/` | The store texts, the app's privacy statement, Google Play's graphics, and the screenshots with their Maestro flow. |
+| `scripts/` | `sync-contract`, `sync-strings`, `build-guides`, `build-demo`, `build-icons` (with `brand/render.swift`) and `screenshots`. |
 | `test/` | The tests and Sinko's fixtures. |

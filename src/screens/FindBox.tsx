@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, View } from 'react-native';
 
 import { t } from '../i18n';
-import { boxes, connection, newDiscovery } from '../state/app';
+import { boxes, connection, demo, newDiscovery } from '../state/app';
 import { hostOf, type FoundBox } from '../state/discovery';
 import { useStore } from '../state/hooks';
 import { Busy, Button, Card, Choice, Field, Notice, Screen, Text, space } from '../ui';
+import { isolate, ltr } from '../i18n/format';
 import { Top } from './common';
 
 export function FindBox() {
@@ -29,6 +30,12 @@ export function FindBox() {
     return () => { sub.remove(); search.stop(); };
   }, [search]);
 
+  /** "Try without a box": the search stops, and the app opens on the demo box (no network from here on). */
+  function tryDemo() {
+    search.stop();
+    void demo.start();
+  }
+
   async function choose(b: FoundBox) {
     setChoosing(b.key);
     search.stop();
@@ -38,13 +45,13 @@ export function FindBox() {
   async function connectTyped() {
     const text = address.trim();
     if (!text) return;
-    setManual({ kind: 'info', text: t('manualChecking', { host: text }) });
+    setManual({ kind: 'info', text: t('manualChecking', { host: ltr(text) }) });
     setChecking(true);
     try {
       const r = await search.manual(text);
       if (r.kind === 'found') { setManual(null); await choose(r.box); return; }
-      if (r.kind === 'old') setManual({ kind: 'warn', title: t('oldBoxTitle'), text: t('oldBox', { host: r.host }) });
-      else if (r.kind === 'nothing') setManual({ kind: 'error', text: t('manualNothing', { host: r.host }) });
+      if (r.kind === 'old') setManual({ kind: 'warn', title: t('oldBoxTitle'), text: t('oldBox', { host: ltr(r.host), url: ltr('http://' + r.host + '/') }) });
+      else if (r.kind === 'nothing') setManual({ kind: 'error', text: t('manualNothing', { host: ltr(r.host) }) });
       else setManual({ kind: 'error', text: r.message });
     } finally {
       setChecking(false);
@@ -80,17 +87,17 @@ export function FindBox() {
           <Text variant="heading">{t('findFound')}</Text>
           {s.boxes.map((b) => (
             <Choice key={b.key} testID={'found-' + b.ip}
-              title={b.info.hostname || t('appName')}
-              lines={[hostOf(b.ip, b.port), b.info.version ? t('boxAboutVersion', { v: b.info.version }) : '', choosing === b.key ? t('lvLoading') : '']
+              title={b.info.hostname ? isolate(b.info.hostname) : t('appName')}
+              lines={[ltr(hostOf(b.ip, b.port)), b.info.version ? t('boxAboutVersion', { v: ltr(b.info.version) }) : '', choosing === b.key ? t('lvLoading') : '']
                 .filter(Boolean)}
-              badge={b.savedId ? t('findKnown') : undefined}
+              badge={b.savedId ? t('findKnown') : undefined} hint={t('hintConnect')}
               onPress={() => { if (!choosing) void choose(b); }} />
           ))}
         </View>
       ) : null}
 
       {s.old.map((o) => (
-        <Notice key={o.ip + ':' + o.port} kind="warn" title={t('oldBoxTitle')} testID={'old-' + o.ip}>{t('oldBox', { host: hostOf(o.ip, o.port) })}</Notice>
+        <Notice key={o.ip + ':' + o.port} kind="warn" title={t('oldBoxTitle')} testID={'old-' + o.ip}>{t('oldBox', { host: ltr(hostOf(o.ip, o.port)), url: ltr('http://' + hostOf(o.ip, o.port) + '/') })}</Notice>
       ))}
 
       {s.slow || !s.running ? (
@@ -106,6 +113,11 @@ export function FindBox() {
 
       {!s.running ? <Button kind="plain" label={t('findAgain')} onPress={() => search.start()} testID="look-again" /> : null}
       {saved.activeId ? <Button kind="link" label={t('cancel')} onPress={() => { void connection.check(); }} testID="back-to-box" /> : null}
+
+      <View style={{ gap: space.xs, marginTop: space.md }} testID="demo-offer">
+        <Text variant="small">{t('demoTryNote')}</Text>
+        <Button kind="link" label={t('demoTry')} hint={t('demoTryHint')} onPress={tryDemo} testID="try-demo" />
+      </View>
     </Screen>
   );
 }

@@ -6,7 +6,7 @@ import Constants from 'expo-constants';
 import * as DocumentPicker from 'expo-document-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, I18nManager, Pressable, View } from 'react-native';
 
 import { parseHost, baseUrlFor } from '../api';
 import {
@@ -82,7 +82,8 @@ function Details({ reason }: { reason: string }) {
     <View style={{ gap: space.xs }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} testID="update-details"
         style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-        <Text color={c.lagoonInk}>{(open ? '▾ ' : '▸ ') + t('boxDetailsTitle')}</Text>
+        {/* Folded, the triangle points the way the text reads: right in English, left in Arabic. */}
+        <Text color={c.lagoonInk}>{(open ? '▾ ' : I18nManager.isRTL ? '◂ ' : '▸ ') + t('boxDetailsTitle')}</Text>
       </Pressable>
       {open ? <Text variant="mono" selectable>{reason}</Text> : null}
     </View>
@@ -230,7 +231,7 @@ export function HealthCard({ v, info, serverNow, clockOffsetMs }: { v: MyBoxView
         value={mem ? t(mem.word === 'full' ? 'boxMemFull' : mem.word === 'busy' ? 'boxMemBusy' : 'boxMemOk', { p: ltr(mem.percent + '%') }) : t('boxNotAvailable')}
         tone={mem ? (mem.word === 'ok' ? 'ok' : mem.word === 'busy' ? 'warn' : 'bad') : ''} />
       <Reading label={t('boxLastSeenLabel')} value={seen} testID="health-seen" />
-      <Reading label={t('boxClockLabel')} value={ltr(shown)} tone={clockOk ? 'ok' : 'warn'} testID="health-clock"
+      <Reading label={t('boxClockLabel')} value={isolate(shown)} tone={clockOk ? 'ok' : 'warn'} testID="health-clock"
         note={clockOk ? t('boxClockOk') : t('boxClockOff', { t: durationText(roundGap(gap)) })} />
       {zone.warn ? <Notice kind="warn" testID="health-zone">{zone.text}</Notice> : <Text variant="small" testID="health-zone">{zone.text}</Text>}
       {anyData ? null : <Text variant="small">{t('boxHealthNone')}</Text>}
@@ -385,13 +386,13 @@ export function BackupCard({ my, v }: { my: MyBox; v: MyBoxView }) {
       <Sub>{t('boxRestoreTitle')}</Sub>
       <Text variant="small">{t('boxRestoreHint')}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <Button kind="plain" small icon="file" label={t('boxRestorePick')} disabled={r.busy} onPress={() => { void pick(); }} testID="restore-pick" />
+        <Button kind="plain" small icon="file" label={t('boxRestorePick')} hint={t('hintPick')} disabled={r.busy} onPress={() => { void pick(); }} testID="restore-pick" />
         <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
           <Text variant="small" testID="restore-name">{picked ? isolate(picked.name) : t('boxRestoreNone')}</Text>
         </View>
       </View>
       <View style={{ flexDirection: 'row' }}>
-        <Button label={t(r.busy ? 'boxRestoreBusy' : 'boxRestoreButton')} busy={r.busy} disabled={!picked} onPress={restore} testID="restore" />
+        <Button label={t(r.busy ? 'boxRestoreBusy' : 'boxRestoreButton')} hint={t('hintAsksFirst')} busy={r.busy} disabled={!picked} onPress={restore} testID="restore" />
       </View>
       <Message message={r.message} testID="restore-message" />
     </Card>
@@ -414,8 +415,8 @@ export function PowerCard({ my, v }: { my: MyBox; v: MyBoxView }) {
     <Card title={t('boxPowerTitle')} testID="box-power">
       <Text variant="small">{t('boxPowerHint')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        <Button kind="plain" icon="refresh" label={t('boxRestart')} disabled={p.disabled} onPress={() => ask('reboot')} testID="restart" />
-        <Button kind="plain" icon="power" label={t('boxShutdown')} disabled={p.disabled} onPress={() => ask('poweroff')} testID="shutdown" />
+        <Button kind="plain" icon="refresh" label={t('boxRestart')} hint={t('hintAsksFirst')} disabled={p.disabled} onPress={() => ask('reboot')} testID="restart" />
+        <Button kind="plain" icon="power" label={t('boxShutdown')} hint={t('hintAsksFirst')} disabled={p.disabled} onPress={() => ask('poweroff')} testID="shutdown" />
       </View>
       {p.message ? (
         <View accessibilityLiveRegion="polite"><Text variant="small" color={p.bad ? ink('bad') : undefined} testID="power-message">{t(p.message)}</Text></View>

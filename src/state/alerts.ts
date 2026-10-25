@@ -22,7 +22,7 @@ import {
   type BoxInfo, type ClientRow, type Device, type Group, type GroupsByName, type SinkoState,
 } from '../core';
 import { t } from '../i18n';
-import { isolate } from '../i18n/format';
+import { isolate, ltr } from '../i18n/format';
 import type { Box, KeyValueStorage } from './boxes';
 import { LINK, widgetProps, type WidgetProps } from './snapshot';
 import { createStore, type Store } from './store';
@@ -396,7 +396,7 @@ async function look(deps: CheckDeps): Promise<CheckReport> {
       }
       const up = updateStep(s, latest, current, settings.update);
       if (up === 'clear') await unsay(NOTICE_ID.update);
-      else if (up) await say({ id: NOTICE_ID.update, title: t('boxAvailable', { v: up }), body: t('ntfUpdateBody'), url: LINK.box });
+      else if (up) await say({ id: NOTICE_ID.update, title: t('boxAvailable', { v: ltr(up) }), body: t('ntfUpdateBody'), url: LINK.box });
     }
 
     // ---- device, and the widgets: the children's devices and the network table

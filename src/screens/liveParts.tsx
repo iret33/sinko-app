@@ -12,7 +12,7 @@ import { currentLive } from '../state/app';
 import { useLang, useStore } from '../state/hooks';
 import type { Live } from '../state/live';
 import { createStore } from '../state/store';
-import { Icon, font, radius, space, type, useReduceMotion, useTheme, type IconName } from '../ui';
+import { Icon, font, radius, space, type, useLargeText, useReduceMotion, useTheme, type IconName } from '../ui';
 import { useBox } from './boxParts';
 
 const ZERO = createStore(0), OFF = createStore(false);
@@ -118,7 +118,7 @@ function Stat({ name, value, onPress, testID }: { name: StatName; value: number 
   const body = (
     <>
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, backgroundColor: bar }} />
-      <RNText numberOfLines={1} adjustsFontSizeToFit testID={testID}
+      <RNText numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.6} testID={testID}
         style={{ color: name === 'stopped' ? c.coral : c.ink, fontSize: 22, lineHeight: 27, fontVariant: ['tabular-nums'], writingDirection: 'ltr',
           textAlign: 'left', ...font(700) }}>{fmt(shown)}</RNText>
       <RNText style={{ color: c.ink2, fontSize: 12, lineHeight: 17, ...font(600) }}>{label}</RNText>
@@ -139,8 +139,10 @@ function Stat({ name, value, onPress, testID }: { name: StatName; value: number 
 /** The page's .live-stats: Checked, Stopped and Share stopped for the whole home over the last 24 hours. */
 export function LiveNumbers({ n, onPress, testID }:
   { n: { total: number; blocked: number; share: number } | null; onPress?: (which: StatName) => void; testID?: string }) {
+  // With large text the three tiles stand one under the other, each the whole width: side by side, their labels would be cut.
+  const large = useLargeText();
   return (
-    <View style={{ flexDirection: 'row', gap: space.sm }} testID={testID}>
+    <View style={{ flexDirection: large ? 'column' : 'row', gap: space.sm }} testID={testID}>
       <Stat name="checked" value={n ? n.total : null} onPress={onPress ? () => onPress('checked') : undefined} testID={testID ? testID + '-checked' : undefined} />
       <Stat name="stopped" value={n ? n.blocked : null} onPress={onPress ? () => onPress('stopped') : undefined} testID={testID ? testID + '-stopped' : undefined} />
       <Stat name="share" value={n ? n.share : null} onPress={onPress ? () => onPress('share') : undefined} testID={testID ? testID + '-share' : undefined} />

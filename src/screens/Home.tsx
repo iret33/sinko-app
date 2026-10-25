@@ -9,12 +9,12 @@ import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native
 import { serverNowSec } from '../api';
 import { updateBanner, type TimerMode } from '../core';
 import { t } from '../i18n';
-import { fmtHHMM, listText, weekdayNames } from '../i18n/format';
+import { fmtHHMM, listText, ltr, weekdayNames } from '../i18n/format';
 import { connection } from '../state/app';
 import { appTooOld } from '../state/compat';
 import { actionKey } from '../state/controls';
 import type { Model } from '../state/model';
-import { Card, Icon, Notice, Screen, Section, Text, TOUCH, font, radius, space, useTheme, type IconName } from '../ui';
+import { Card, Icon, Notice, Screen, Section, Text, TOUCH, font, radius, space, useLargeText, useTheme, type IconName } from '../ui';
 import { useBox, useSchedulerSilent } from './boxParts';
 import { Hero } from './Hero';
 import { UndoToast } from './linkParts';
@@ -22,13 +22,15 @@ import { LiveCard } from './liveParts';
 import { SessionToast, SetupChecklist } from './setupParts';
 
 /** One of the quick modes (the page's .mode button). `on`: its timer runs now (.mode-on). */
-function Mode({ icon, name, desc, on, busy, disabled, onPress, testID }:
-  { icon: IconName; name: string; desc: string; on: boolean; busy: boolean; disabled: boolean; onPress: () => void; testID: string }) {
+function Mode({ icon, name, desc, hint, on, busy, disabled, onPress, testID }:
+  { icon: IconName; name: string; desc: string; hint: string; on: boolean; busy: boolean; disabled: boolean; onPress: () => void; testID: string }) {
   const { c } = useTheme();
+  const large = useLargeText();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name + ', ' + desc} accessibilityState={{ selected: on, busy, disabled }}
+    <Pressable accessibilityRole="button" accessibilityLabel={name + ', ' + desc} accessibilityHint={hint} accessibilityState={{ selected: on, busy, disabled }}
       disabled={disabled} onPress={onPress} testID={testID}
-      style={({ pressed }) => ({ flex: 1, minHeight: 118, minWidth: 96, padding: space.md, gap: space.xs, borderRadius: radius.lg, borderWidth: 1,
+      style={({ pressed }) => ({ flex: 1, flexBasis: large ? '100%' : undefined, minHeight: large ? undefined : 118, minWidth: 96, padding: space.md, gap: space.xs,
+        borderRadius: radius.lg, borderWidth: 1,
         borderColor: on ? c.lagoon : c.line, backgroundColor: on ? c.lagoonSoft : c.surface, opacity: disabled && !busy ? 0.5 : pressed ? 0.75 : 1,
         boxShadow: '0 1px 2px rgba(18,44,41,0.06)' })}>
       <View style={{ height: 30, justifyContent: 'center' }}>
@@ -49,7 +51,8 @@ function BedtimeCard({ m }: { m: Model }) {
     sc.days.length === 7 ? t('bedEveryNight') : t('bedNights', { d: listText(sc.days.map((d) => days[d])) }),
   ];
   return (
-    <Card title={t('bedtime')} onPress={() => router.push('/home/bedtime')} label={[t('bedtime')].concat(lines).join(', ')} testID="bedtime-card">
+    <Card title={t('bedtime')} onPress={() => router.push('/home/bedtime')} label={[t('bedtime')].concat(lines).join(', ')}
+      hint={t('hintOpens', { s: t('bedtime') })} testID="bedtime-card">
       {lines.map((l, i) => <Text key={i} variant="small">{l}</Text>)}
     </Card>
   );
@@ -82,8 +85,8 @@ export function Home() {
       {silent ? <Notice kind="warn" icon="warn" testID="scheduler-down">{t('schedulerDown')}</Notice> : null}
       {banner ? (
         <Notice kind={banner.key === 'updateFailed' ? 'warn' : 'info'} icon="update" testID="update-banner"
-          onPress={() => router.navigate('/box')}>
-          {banner.key === 'updateReady' ? t('updateReady', { v: banner.v }) : t(banner.key)}
+          onPress={() => router.navigate('/box')} hint={t('hintOpens', { s: t('boxButton') })}>
+          {banner.key === 'updateReady' ? t('updateReady', { v: ltr(banner.v) }) : t(banner.key)}
         </Notice>
       ) : null}
 
@@ -93,11 +96,11 @@ export function Home() {
 
       <Section title={t('modes')}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm + 2 }}>
-          <Mode icon="homework" name={t('homework')} desc={t('homeworkDesc')} on={false} busy={action === actionKey.homework} disabled={busy}
+          <Mode icon="homework" name={t('homework')} desc={t('homeworkDesc')} hint={t('hintHomework')} on={false} busy={action === actionKey.homework} disabled={busy}
             onPress={() => { if (controls) void controls.homework(); }} testID="mode-homework" />
-          <Mode icon="free" name={t('freeTime')} desc={t('freeTimeDesc')} on={!!tm && tm.mode === 'free'} busy={action === actionKey.timer('free')}
+          <Mode icon="free" name={t('freeTime')} desc={t('freeTimeDesc')} hint={t('hintTimer')} on={!!tm && tm.mode === 'free'} busy={action === actionKey.timer('free')}
             disabled={busy} onPress={() => openTimer('free')} testID="mode-free" />
-          <Mode icon="break" name={t('breakTime')} desc={t('breakTimeDesc')} on={!!tm && tm.mode === 'block'} busy={action === actionKey.timer('block')}
+          <Mode icon="break" name={t('breakTime')} desc={t('breakTimeDesc')} hint={t('hintTimer')} on={!!tm && tm.mode === 'block'} busy={action === actionKey.timer('block')}
             disabled={busy} onPress={() => openTimer('block')} testID="mode-block" />
         </View>
       </Section>

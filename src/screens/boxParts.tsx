@@ -15,6 +15,7 @@ import { createStore } from '../state/store';
 import type { BoxWatch } from '../state/watch';
 import { Button, Notice, Screen, font, hapticOutcome, useTheme } from '../ui';
 import { Top } from './common';
+import { useDemo } from './demoParts';
 import { EMPTY_VIEW, SessionToast } from './setupParts';
 
 export interface BoxScreen {
@@ -86,8 +87,11 @@ const LARGE_TITLE = I18nManager.isRTL === ((getLocales()[0] && getLocales()[0].t
  */
 export function TabStack({ title, screens }: { title: string; screens?: { name: string; title: string }[] }) {
   const { c } = useTheme();
+  // Under the demo's banner the bar is not at the top of the screen: Android's would add the status bar's height again (iOS works it out).
+  const inDemo = useDemo();
   return (
     <Stack screenOptions={{
+      unstable_nativeProps: { headerConfig: { disableTopInsetApplication: inDemo } },
       headerLargeTitle: LARGE_TITLE,
       headerTitleStyle: { ...font(600), color: c.ink }, headerLargeTitleStyle: { ...font(700), color: c.ink },
       headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.pearl },
