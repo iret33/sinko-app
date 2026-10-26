@@ -32,6 +32,38 @@ Why the iOS build goes up with `asc builds upload` and not EAS Submit: the API k
 uses, instead of being sent to EAS with each submission; and one tool does the whole App Store side (upload, processing, TestFlight group,
 metadata, screenshots, validation).
 
+## Before the Developer Program: your own iPhone
+
+With a free Apple ID (Xcode's "Personal Team"), a Release build goes onto one's own iPhone by cable, with no store and no EAS. It gets
+identifiers of its own (`bh.ioai.sinko.dev`, and its widgets and App Group: `app.config.ts`), so the store's `bh.ioai.sinko` is never
+registered by a personal team and stays free for the paid one.
+
+Once: add the Apple ID in Xcode > Settings > Accounts, and note its team's id (`teamID` in
+`defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier`). On the iPhone, by cable: unlock it, Trust This Computer, and switch on
+Settings > Privacy & Security > Developer Mode (it restarts).
+
+Each time, with the team's id on the command line (never in the shell's profile: eas-cli would read it too):
+
+```bash
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+```
+
+```bash
+SINKO_PERSONAL_TEAM=<team id> npx expo prebuild --clean -p ios
+```
+
+```bash
+SINKO_PERSONAL_TEAM=<team id> npx expo run:ios --device "<the iPhone's name>" --configuration Release
+```
+
+The first time, the iPhone asks to trust the developer: Settings > General > VPN & Device Management > Apple Development: the Apple ID >
+Trust. A free team's limits: the app stops opening after 7 days (build it again), at most 3 such apps on one device, and about 10 new
+App IDs a week (this build takes 2). Afterwards put `ios/` back for the simulator and the screenshots (`demo.yaml` opens `bh.ioai.sinko`):
+
+```bash
+npx expo prebuild --clean -p ios
+```
+
 ## Once
 
 ### The tools
@@ -45,7 +77,9 @@ eas login
 eas init
 ```
 
-`eas init` links the project to EAS and writes its id into `app.json` (`extra.eas.projectId`): commit that.
+`eas init` links the project to EAS and writes its id into `app.json` (`extra.eas.projectId`): commit that. If it says it cannot write
+to the dynamic config (`app.config.ts`), add `"extra": { "eas": { "projectId": "<the id it shows>" } }` to `app.json`'s `expo` by hand:
+`app.config.ts` passes `app.json` through unchanged.
 
 ### App Store Connect
 
