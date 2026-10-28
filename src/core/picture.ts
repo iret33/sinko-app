@@ -8,7 +8,7 @@
 // (line 341), the numbers of renderStats (line 364) and fmtTile (line 62), defaultCaption, explain and explainStat (lines 395-422),
 // pushRecent, ago and the rows of renderRecent (lines 425-462), the screen-reader minute (line 473), slotFor and whoFor (lines 482-489), the
 // routes of animate (line 491), the bookkeeping of pollSummary (line 555) and pollQueries (line 577), and the detail sheet's data
-// (openDetail line 771, renderDetailNumbers line 785); and app.js picModel (line 1102). The page keeps this in module variables and draws
+// (openDetail line 771, renderDetailNumbers line 785); and app.js picModel (line 1151). The page keeps this in module variables and draws
 // it at once; here a Picture holds it (src/state/live.ts feeds it) and the screens draw it (src/screens/Activity.tsx). The tour and its
 // example phone are not ported: the app has no tour.
 import { deviceIps, parseIp } from './addresses';
@@ -28,7 +28,7 @@ function has<V>(o: Record<string, V>, k: string | null | undefined): boolean {
 // ------------------------------------------------------------------ the family, as the picture sees it
 export interface PicApp { name: string; mono: string; color: string }
 export interface PicKid { key: string; name: string; ips: string[]; lastQuery: number; shadowed: boolean; paused: boolean }
-/** app.js picModel (line 1102): the plain description of the family the picture gets. It never touches the rules. */
+/** app.js picModel (line 1151): the plain description of the family the picture gets. It never touches the rules. */
 export interface PicModel {
   /** Now on the box's clock (s), when the model was made. */
   serverNow: number;
@@ -52,7 +52,7 @@ export interface PicSource {
   state: { timer: Timer | null };
 }
 
-/** app.js picModel (line 1102). `svcName` is app.js svcName: the app's name in the current language. */
+/** app.js picModel (line 1151). `svcName` is app.js svcName: the app's name in the current language. */
 export function picModel(M: PicSource, services: CatalogService[], serverNow: number, svcName: (s: CatalogService) => string): PicModel {
   const apps: Record<string, PicApp> = {};
   services.forEach((s) => { apps[s.id] = { name: svcName(s), mono: monogram(s.name), color: s.color || '#667' }; });

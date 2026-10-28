@@ -1,5 +1,5 @@
-// The hero: the one loud element of the main screen (Sinko web/index.html #hero; app.js renderHero line 1137, tickClock line 1172, heroAction
-// line 822). A timer runs (its countdown on the box's clock, and End now), the internet is off (bedtime or by hand, and Turn internet on), or
+// The hero: the one loud element of the main screen (Sinko web/index.html #hero; app.js renderHero line 1186, tickClock line 1221, heroAction
+// line 884). A timer runs (its countdown on the box's clock, and End now), the internet is off (bedtime or by hand, and Turn internet on), or
 // children are online (Turn internet off, or Add device while there is no child's device).
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -13,7 +13,7 @@ import { actionKey, type Controls } from '../state/controls';
 import type { Model } from '../state/model';
 import { Button, descent, font, heroColors, radius, space, type, useTheme } from '../ui';
 
-/** How long after a timer's end the page reads the box again (app.js tickClock, line 1179): the scheduler has ended it by then. */
+/** How long after a timer's end the page reads the box again (app.js tickClock, line 1228): the scheduler has ended it by then. */
 export const RELOAD_AFTER_END_MS = 20000;
 
 /** The seconds left until `until` on the box's clock, every second; `onEnd` once, 20 s after it reached 0. */

@@ -1,13 +1,16 @@
 // The selected box: its client (src/api), its session id and its model (BoxSession), and the way from "the app is opened" to "signed in"
 // (the `gate`). One box at a time; switching boxes makes a new client and model, so a box's clock and model never mix with another's.
 //
-// The gate follows the page's boot (Sinko web/app.js boot, line 1382): no password yet and Sinko's groups there is the claim screen; no
+// The gate follows the page's boot (Sinko web/app.js boot, line 1430): no password yet and Sinko's groups there is the claim screen; no
 // password and no groups is "setup is not finished" (checked again every 30 s: a ready-made box makes its groups during its first start);
-// a password is the stored session when it still works, a silent sign-in when "Keep me signed in" is on, or the sign-in screen.
+// a password is the stored session when it still works, a silent sign-in when "Keep me signed in" is on, or the sign-in screen. Signed in,
+// the page loads the model and shows the terms of use first when this box has not agreed to them yet (app.js start, line 1422).
 import { ApiError, baseUrlFor, createClient, createHostGuard, parseHost, setActiveClient, type Client, type HostGuard } from '../api';
 import { parseBoxInfo, type BoxInfo } from '../core/box';
+import { agreeTerms, termsNeeded, type TermsChoices } from '../core/setup';
 import { t } from '../i18n';
 import { boxAccess, claimBox, noPasswordSet, PROBLEM_TEXT, signInProblem, type AuthAnswer, type SignInProblem } from './auth';
+import { boxFeatures, stateWritable } from './compat';
 import { createBoxSession, type BoxSession } from './model';
 import type { Box, BoxIdentity, BoxesStore } from './boxes';
 import type { Sessions } from './session';
@@ -41,6 +44,8 @@ export type Gate =
   | { phase: 'notInstalled'; since: number; checkedAt: number }
   /** `note` is one calm line (the session ended, the password was changed, the box restarted); `totp`: ask for the code too. */
   | { phase: 'signIn'; note: string; totp: boolean }
+  /** Signed in, and the parent has not agreed to the terms of use on this box yet (Sinko 3.2.1): the page waits until they do. */
+  | { phase: 'terms' }
   | { phase: 'ready' };
 
 export interface Connection {
@@ -60,6 +65,11 @@ export interface Connection {
   authState(): Promise<AuthState>;
   /** The claim screen's form, after its own checks (passwordProblem). */
   claim(password: string, keep?: boolean): Promise<void>;
+  /**
+   * The terms screen's "I agree, continue" (app.js agreeTerms, line 626): the terms, learning and the counter in one write, then the tabs.
+   * A 401 has ended the session (the sign-in screen is up, and the terms come again after it); anything else is thrown, for termsFail.
+   */
+  agreeTerms(choices: TermsChoices): Promise<void>;
   /** POST /api/auth (app.js login). `keep`: "Keep me signed in" (ignored while a code is needed). */
   signIn(password: string, totp?: number, keep?: boolean): Promise<SignInResult>;
   signOut(): Promise<void>;
@@ -85,12 +95,12 @@ export interface Connection {
   /** The demo box is the selected one. */
   inDemo(): boolean;
   /**
-   * While My box is in front it decides what a lost session means (Sinko web/pb-box.js sessionLost, line 1167): a request whose session
+   * While My box is in front it decides what a lost session means (Sinko web/pb-box.js sessionLost, line 1173): a request whose session
    * could not be renewed calls `handler` instead of ending the session. null gives the decision back.
    */
   onSessionLost(handler: (() => void) | null): void;
   /**
-   * My box changes the parent password (pb-box.js onPassword, line 1444, once the current one is proved): `patch` sends the new one. Pi-hole
+   * My box changes the parent password (pb-box.js onPassword, line 1450, once the current one is proved): `patch` sends the new one. Pi-hole
    * ends every session when the password changes, so meanwhile no request signs in again by itself or ends the session. When it worked, the
    * kept password (Keep me signed in) becomes the new one and the session ends with loginPwChanged; a 401 of `patch` itself ends the session.
    */
@@ -224,6 +234,27 @@ export function createConnection(deps: ConnectionDeps): Connection {
     setGate({ phase: 'signIn', note: text, totp });
   }
 
+  /**
+   * Signed in: app.js start (line 1422) loads the model, then shows the terms of use when this box has not agreed to them yet, else the
+   * page. A load that fails otherwise opens the tabs, which say what went wrong (the page shows itself with a banner); a 401 has ended
+   * the session already. Only a box from Sinko 3.2.1 on asks (boxFeatures), and only one this app may write to: on a box with a newer
+   * contract the answer could not be stored, and the tabs (read only) say to update the app.
+   */
+  async function enter(): Promise<void> {
+    const session = current.get().session;
+    if (!session) { setGate({ phase: 'ready' }); return; }
+    let model = null;
+    try {
+      model = await session.load();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return;
+    }
+    if (current.get().session !== session) return;                 // another box was chosen meanwhile
+    const info = session.view.get().boxInfo;
+    const ask = !!model && boxFeatures(info).terms && stateWritable(info) && termsNeeded(model.state);
+    setGate({ phase: ask ? 'terms' : 'ready' });
+  }
+
   /** box.json, read without a session: the box's own name and number, so the boxes list can show it and find it again. */
   async function refreshIdentity(client: Client, box: Box): Promise<BoxInfo | null> {
     const info = await client.call<unknown>('GET', '/pb/box.json', { noSid: true, quiet401: true }).then(parseBoxInfo, () => null);
@@ -261,7 +292,7 @@ export function createConnection(deps: ConnectionDeps): Connection {
     if (sessions.sid(box.id)) {
       try {
         const j = await client.call<AuthAnswer>('GET', '/api/auth', { quiet401: true });
-        if (j.session && j.session.valid === true) { setGate({ phase: 'ready' }); return; }
+        if (j.session && j.session.valid === true) { await enter(); return; }
       } catch (e) {
         if (!(e instanceof ApiError) || e.status !== 401) {
           setGate({ phase: 'unreachable', message: e instanceof Error ? e.message : String(e) });
@@ -274,7 +305,7 @@ export function createConnection(deps: ConnectionDeps): Connection {
     if (!totp && sessions.kept.get()[box.id]) {
       const password = await sessions.password(box.id);
       const r = password ? await postAuth(client, box, password) : null;
-      if (r && r.ok) { setGate({ phase: 'ready' }); return; }
+      if (r && r.ok) { await enter(); return; }
       if (r && r.problem === 'noConnection') { setGate({ phase: 'unreachable', message: r.message }); return; }
       if (r && r.problem === 'wrongPassword') { await sessions.keep(box.id, null); note = t('loginPwChanged'); }
       else if (r) note = t(PROBLEM_TEXT[r.problem], { e: r.message });
@@ -308,7 +339,7 @@ export function createConnection(deps: ConnectionDeps): Connection {
     },
     check,
     findAgain() { setGate({ phase: 'find' }); },
-    /** app.js noPasswordSet (line 532, with the stricter reading of auth.ts) and probeAuth (line 519). */
+    /** app.js noPasswordSet (line 552, with the stricter reading of auth.ts) and probeAuth (line 519). */
     async authState() {
       const { box, client } = need();
       let anonymous: AuthAnswer;
@@ -343,7 +374,7 @@ export function createConnection(deps: ConnectionDeps): Connection {
         await sessions.set(box.id, r.sid);
         if (keep && !totp) await sessions.keep(box.id, password);
         silentBlocked = false;
-        setGate({ phase: 'ready' });
+        await enter();
         return;
       }
       if (r.kind === 'savedOnly') { setGate({ phase: 'signIn', note: t('claimSignIn'), totp }); return; }
@@ -357,11 +388,22 @@ export function createConnection(deps: ConnectionDeps): Connection {
         silentBlocked = false;
         if (keep !== undefined) await sessions.keep(box.id, keep && !totp ? password : null);
         else if (totp) await sessions.keep(box.id, null);
-        setGate({ phase: 'ready' });
+        await enter();
       }
       return r;
     },
-    /** app.js logout (line 609): the session is closed on the box, and the session id and the kept password are forgotten. */
+    async agreeTerms(choices) {
+      const session = current.get().session;
+      if (!session) throw new ApiError(0, t('noBoxSelected'));
+      try {
+        await session.writeState(agreeTerms(choices));
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return;
+        throw e;
+      }
+      if (current.get().session === session && gate.get().phase === 'terms') setGate({ phase: 'ready' });
+    },
+    /** app.js logout (line 671): the session is closed on the box, and the session id and the kept password are forgotten. */
     async signOut() {
       const { box, client } = need();
       const sid = sessions.sid(box.id);

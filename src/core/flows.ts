@@ -1,16 +1,16 @@
 // What My box waits for and what it says meanwhile: an update or a check this phone asked for, a restart or a shut-down, the box going quiet
-// and coming back, and a session the box forgot. The decisions of Sinko web/pb-box.js's sheet (lines 616-1609), without the network and
+// and coming back, and a session the box forgot. The decisions of Sinko web/pb-box.js's sheet (lines 622-1619), without the network and
 // without the page: src/state/myBox.ts reads the box, writes the requests, and draws what these say.
 //
-// Times are this phone's, in ms, from the clock given to the constructor (the page's nowMs(), line 641); the box's clock is passed in, in
+// Times are this phone's, in ms, from the clock given to the constructor (the page's nowMs(), line 647); the box's clock is passed in, in
 // seconds, where the page reads serverNowSec(). The requests nobody picks up are withdrawn by src/core/sweep.ts, as on the page.
 import { timing, updateBusy, updateView, type UpdateView } from './box';
 import type { Marker, PowerAction, SinkoState } from './types';
 
-/** pb-box.js startPolling and setFast (lines 1133 and 1141): the state every 4 s, every 1.5 s while a request is on its way; health every 15 s. */
+/** pb-box.js startPolling and setFast (lines 1139 and 1141): the state every 4 s, every 1.5 s while a request is on its way; health every 15 s. */
 export const POLL = { state: 4000, fast: 1500, health: 15000, maxBackoff: 6000, stagger: 150 };
 
-/** pb-box.js upd (line 624): an update or a check this phone asked for. */
+/** pb-box.js upd (line 630): an update or a check this phone asked for. */
 export interface UpdRequest {
   kind: 'update' | 'check';
   /** When it was asked for (an update) or written (a check). */
@@ -25,7 +25,7 @@ export interface UpdRequest {
 }
 
 export type PowerStage = 'asked' | 'acted' | 'dropped' | 'stuck';
-/** pb-box.js power (line 628): a restart or shut-down this phone asked for. */
+/** pb-box.js power (line 634): a restart or shut-down this phone asked for. */
 export interface PowerRequest {
   action: PowerAction;
   since: number;
@@ -37,13 +37,13 @@ export interface PowerRequest {
   marker: Marker;
 }
 
-/** The line under the update card (pb-box.js updNotice, line 625). */
+/** The line under the update card (pb-box.js updNotice, line 631). */
 export type UpdNotice = '' | 'boxCheckOffline' | 'boxCheckSlow' | 'boxUpdateStuck';
 
 /** What the box's clock and version are now (the page's serverNowSec() and env.version()). */
 export interface BoxNow { serverNow: number; version: string }
 
-/** What the update card shows (pb-box.js renderUpdate, lines 886-893). */
+/** What the update card shows (pb-box.js renderUpdate, lines 892-899). */
 export interface UpdateCard {
   phase: UpdateView['phase'];
   view: UpdateView;
@@ -65,14 +65,14 @@ export interface UpdateCard {
 }
 
 export type PowerMessage = '' | 'boxPowerSent' | 'boxPowerOff' | 'boxPowerRestarting' | 'boxPowerWaitUpdate' | 'boxPowerDropped' | 'boxPowerStuck';
-/** What the restart card shows (pb-box.js renderPower, line 1114). */
+/** What the restart card shows (pb-box.js renderPower, line 1120). */
 export interface PowerCard { disabled: boolean; message: PowerMessage; bad: boolean }
 
-/** The state as just read, and what follows from it (pb-box.js pollState, line 1183). */
+/** The state as just read, and what follows from it (pb-box.js pollState, line 1189). */
 export interface StateArrived {
-  /** An update ended well: look at the box's version again (afterUpdateOk, line 1297). */
+  /** An update ended well: look at the box's version again (afterUpdateOk, line 1303). */
   updateEnded: boolean;
-  /** This phone's own restart or shut-down request to take back (withdrawOwnPower, line 1247), or null. */
+  /** This phone's own restart or shut-down request to take back (withdrawOwnPower, line 1253), or null. */
   withdraw: Marker | null;
   /** The box went away and came back after a restart this phone asked for: it forgot the session, so sign in again (boxBackNote). */
   backFromRestart: boolean;
@@ -80,7 +80,7 @@ export interface StateArrived {
   readHealth: boolean;
 }
 
-/** Thrown inside the write of a restart or shut-down (pb-box.js onPower, line 1595): an update is busy by what is stored now. */
+/** Thrown inside the write of a restart or shut-down (pb-box.js onPower, line 1605): an update is busy by what is stored now. */
 export class UpdateBusyError extends Error {
   updateBusy = true;
   constructor() { super('update'); this.name = 'UpdateBusyError'; }
@@ -90,38 +90,38 @@ export class BoxFlows {
   upd: UpdRequest | null = null;
   notice: UpdNotice = '';
   power: PowerRequest | null = null;
-  /** pb-box.js down.since (line 627): when the box stopped answering, 0 while it answers. */
+  /** pb-box.js down.since (line 633): when the box stopped answering, 0 while it answers. */
   downSince = 0;
-  /** pb-box.js healthStale (line 629): the box has been silent for a while, so the health card's readings are from before. */
+  /** pb-box.js healthStale (line 635): the box has been silent for a while, so the health card's readings are from before. */
   healthStale = false;
-  /** pb-box.js signedOut (line 630). */
+  /** pb-box.js signedOut (line 636). */
   signedOut = false;
-  /** pb-box.js okSeenAt (line 634): the finish time of the update whose result was already looked at. */
+  /** pb-box.js okSeenAt (line 640): the finish time of the update whose result was already looked at. */
   okSeenAt = 0;
-  /** The state as last read (pb-box.js st, line 619). */
+  /** The state as last read (pb-box.js st, line 625). */
   st: SinkoState | null = null;
   private readonly now: () => number;
 
   constructor(now: () => number = Date.now) { this.now = now; }
 
-  /** pb-box.js busy (line 650): an update is running or on its way (this phone's own, or asked for, or running). */
+  /** pb-box.js busy (line 656): an update is running or on its way (this phone's own, or asked for, or running). */
   busy(): boolean { return updateBusy(this.st, this.upd && this.upd.kind === 'update'); }
-  /** pb-box.js powerActive (line 652): a restart or shut-down this phone asked for has not ended yet. */
+  /** pb-box.js powerActive (line 658): a restart or shut-down this phone asked for has not ended yet. */
   powerActive(): boolean { return !!this.power && (this.power.stage === 'asked' || this.power.stage === 'acted'); }
   /**
-   * pb-box.js setFast (line 1141): how often the state is read. The page also turns it fast for a moment around each write; here it is
+   * pb-box.js setFast (line 1147): how often the state is read. The page also turns it fast for a moment around each write; here it is
    * fast exactly while a request of this phone is on its way.
    */
   stateEvery(): number { return this.upd || this.powerActive() ? POLL.fast : POLL.state; }
 
-  /** pb-box.js open (lines 676-678): the sheet is opened again. An old "did not react" or "was updating" is not shown again. */
+  /** pb-box.js open (lines 682-684): the sheet is opened again. An old "did not react" or "was updating" is not shown again. */
   opened(st: SinkoState | null): void {
     this.notice = ''; this.signedOut = false; this.healthStale = false; this.downSince = 0;
     if (this.power && !this.powerActive()) this.power = null;
     this.st = st;
   }
 
-  // ------------------------------------------------------------------ an update or a check (onUpdate, line 1356; onCheck, line 1368)
+  // ------------------------------------------------------------------ an update or a check (onUpdate, line 1362; onCheck, line 1374)
   /** "Update now" or "Try again": the request this phone is about to write, or null while one is on its way. */
   askUpdate(): UpdRequest | null {
     if (this.upd) return null;
@@ -142,13 +142,13 @@ export class BoxFlows {
   }
   /** The write failed: nothing is waited for. */
   updFailed(mine: UpdRequest): void { if (this.upd === mine) this.upd = null; }
-  /** pb-box.js sweepStuckRequest (line 1239): an update request nobody picked up was withdrawn. */
+  /** pb-box.js sweepStuckRequest (line 1245): an update request nobody picked up was withdrawn. */
   updateWithdrawn(): void {
     if (this.upd && this.upd.kind === 'update') this.upd = null;
     this.notice = 'boxUpdateStuck';
   }
 
-  // ------------------------------------------------------------------ restart and shut down (onPower, line 1586)
+  // ------------------------------------------------------------------ restart and shut down (onPower, line 1596)
   /** The buttons are offered (asked before the question and again after it: an update may have started on another phone meanwhile). */
   canAskPower(): boolean { return !this.powerActive() && !this.busy(); }
   askPower(action: PowerAction): PowerRequest | null {
@@ -175,7 +175,7 @@ export class BoxFlows {
     return 'failed';
   }
   /**
-   * pb-box.js withdrawPower (line 704): the parent leaves the screen. A request that was asked for and not taken must not stay behind: with
+   * pb-box.js withdrawPower (line 710): the parent leaves the screen. A request that was asked for and not taken must not stay behind: with
    * nobody watching it would fire whenever the scheduler next looks. Only this phone's own marker is taken back (the write checks it is
    * still the stored one). Returns the marker to take back, or null.
    */
@@ -187,7 +187,7 @@ export class BoxFlows {
   }
 
   // ------------------------------------------------------------------ reading the box
-  /** pb-box.js pollState (line 1183) with trackFlows (line 1200): the state was just read. */
+  /** pb-box.js pollState (line 1189) with trackFlows (line 1206): the state was just read. */
   stateArrived(next: SinkoState, now: BoxNow): StateArrived {
     const wasDown = !!this.downSince;
     this.downSince = 0;
@@ -197,7 +197,7 @@ export class BoxFlows {
     return { ...tracked, backFromRestart: !!(p && wasDown && p.sawDown && p.stage === 'acted'), readHealth: wasDown && this.healthStale };
   }
 
-  /** pb-box.js trackFlows (line 1200): advances what this phone waits for (an update, a check, a restart) from the state just read. */
+  /** pb-box.js trackFlows (line 1206): advances what this phone waits for (an update, a check, a restart) from the state just read. */
   private trackFlows(now: BoxNow): { updateEnded: boolean; withdraw: Marker | null } {
     const st = this.st as SinkoState, u = st.update, upd = this.upd, phoneNow = this.now();
     const view = updateView(st, { now: now.serverNow, current: now.version });
@@ -222,7 +222,7 @@ export class BoxFlows {
     return { updateEnded, withdraw };
   }
 
-  /** pb-box.js trackPower (line 1251). Returns this phone's own marker to take back (withdrawOwnPower), or null. */
+  /** pb-box.js trackPower (line 1257). Returns this phone's own marker to take back (withdrawOwnPower), or null. */
   private trackPower(): Marker | null {
     const p = this.power as PowerRequest, st = this.st as SinkoState, phoneNow = this.now(), waited = phoneNow - p.since, hold = this.busy();
     if (p.stage === 'asked') {
@@ -245,7 +245,7 @@ export class BoxFlows {
   }
 
   /**
-   * pb-box.js markDown (line 1150): the box did not answer. Returns when the silence started if it started just now (then the caller looks
+   * pb-box.js markDown (line 1156): the box did not answer. Returns when the silence started if it started just now (then the caller looks
    * again after timing.healthDown: goStale), else 0.
    */
   boxDown(): number {
@@ -262,17 +262,17 @@ export class BoxFlows {
     if (!this.healthStale && phoneNow - this.downSince >= timing.healthDown) this.healthStale = true;
     return started;
   }
-  /** pb-box.js goStale (line 1145): still silent since `started`, so the health card gives up its readings. True when it just did. */
+  /** pb-box.js goStale (line 1151): still silent since `started`, so the health card gives up its readings. True when it just did. */
   goStale(started: number): boolean {
     if (this.downSince !== started || this.healthStale) return false;
     this.healthStale = true;
     return true;
   }
-  /** pb-box.js loadHealth (line 1326): readings came. */
+  /** pb-box.js loadHealth (line 1332): readings came. */
   healthArrived(): void { this.healthStale = false; }
 
   /**
-   * pb-box.js sessionLost (line 1167). The box restarted (a restart asked for here) or restarted its services (an update) and forgot the
+   * pb-box.js sessionLost (line 1173). The box restarted (a restart asked for here) or restarted its services (an update) and forgot the
    * session: 'backNote' signs in again with boxBackNote; 'signedOut' says so on the update card, with Sign in, instead of leaving while
    * something the parent started goes on; 'end' is the ordinary end of a session.
    */
@@ -283,7 +283,7 @@ export class BoxFlows {
   }
 
   // ------------------------------------------------------------------ what the cards show
-  /** pb-box.js renderUpdate (lines 886-893); null before the state was read. */
+  /** pb-box.js renderUpdate (lines 892-899); null before the state was read. */
   updateCard(now: BoxNow): UpdateCard | null {
     if (!this.st) return null;
     const upd = this.upd, phoneNow = this.now();
@@ -304,7 +304,7 @@ export class BoxFlows {
   }
 
   /**
-   * pb-box.js renderPower (line 1114). The buttons wait while a request of this phone is being carried out and while an update runs or is on
+   * pb-box.js renderPower (line 1120). The buttons wait while a request of this phone is being carried out and while an update runs or is on
    * its way (the box never switches off in the middle of an installation); meanwhile the only thing said is to wait, never "unplug it".
    */
   powerCard(): PowerCard {

@@ -48,6 +48,16 @@ export async function startMockBox(args: string[] = []): Promise<MockBox> {
   };
 }
 
+/**
+ * Versions newer than the one the development box runs (Sinko's VERSION in ../sinko), for an update on offer: the next minor version and
+ * the one after it. Read from the box, so the tests keep working whichever Sinko release the checkout is at.
+ */
+export async function newerVersions(box: MockBox): Promise<{ installed: string; next: string; later: string }> {
+  const installed = (await (await fetch(box.url + '/pb/version.txt')).text()).trim();
+  const [major, minor] = installed.split('.').map(Number);
+  return { installed, next: `${major}.${minor + 1}.0`, later: `${major}.${minor + 2}.0` };
+}
+
 /** Waits until `check` is true (polling), or fails after `ms`. */
 export async function eventually(check: () => Promise<boolean> | boolean, ms = 10000, what = 'the condition'): Promise<void> {
   const end = Date.now() + ms;

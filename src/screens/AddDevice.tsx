@@ -1,4 +1,4 @@
-// The page's add sheet (Sinko web/index.html #addDialog; app.js openAdd line 912, renderPicker line 919, pick line 951, addDevice line 958):
+// The page's add sheet (Sinko web/index.html #addDialog; app.js openAdd line 974, renderPicker line 981, pick line 1013, addDevice line 1020):
 // pick one of the devices the box has seen, or type its address, give it a name, and add it (src/state/setup.ts addDevice). Opened from the
 // setup list and from Home. Unlike the page, it reads the box again when it opens, and on "Look again", so a device that joined the Wi-Fi
 // a moment ago is in the list. An alert about a new device opens it with that device chosen.
@@ -13,7 +13,7 @@ import { fmtAgo, isolate, ltr } from '../i18n/format';
 import { Busy, Button, Field, Header, Notice, Pick, Screen, Text, space } from '../ui';
 import { SessionToast, useSetup } from './setupParts';
 
-/** app.js devName maxlength (index.html line 323). */
+/** app.js devName maxlength (index.html line 359). */
 export const NAME_MAX = 40;
 
 export function AddDevice() {
@@ -53,7 +53,7 @@ export function AddDevice() {
     if (setup) void setup.addDevice(addr, name);
   }
 
-  /** app.js addDevice (line 958). */
+  /** app.js addDevice (line 1020). */
   function add() {
     const v = typed.trim();
     const addr = v ? normalizeAddr(v) : picked;

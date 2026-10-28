@@ -4,17 +4,17 @@
 // wins, highest id on a tie) and only then looks at the device's MAC row. So an IP or subnet row silently overrides a child's MAC row.
 // Same logic as shadowing_rows() in bin/sinko.
 //
-// Port of Sinko web/app.js (private inside the page): client matching (lines 615-701), deviceLabel (line 753), MAC_RE and IPV4_RE
-// (lines 893-894), normalizeAddr (line 895) and deviceAddr (line 905).
+// Port of Sinko web/app.js (private inside the page): client matching (lines 677-763), deviceLabel (line 815), MAC_RE and IPV4_RE
+// (lines 955-956), normalizeAddr (line 957) and deviceAddr (line 967).
 import { type GroupsByName, neededGroupIds } from './groups';
 import type { CatalogService, ClientRow, Device } from './types';
 
-/** app.js MAC_RE (line 893). */
+/** app.js MAC_RE (line 955). */
 export const MAC_RE = /^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$/i;
-/** app.js IPV4_RE (line 894). */
+/** app.js IPV4_RE (line 956). */
 export const IPV4_RE = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
 
-/** app.js parseIpv4 (line 620): four bytes, or null. */
+/** app.js parseIpv4 (line 682): four bytes, or null. */
 export function parseIpv4(s: string): number[] | null {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
   if (!m) return null;
@@ -23,7 +23,7 @@ export function parseIpv4(s: string): number[] | null {
   return out;
 }
 
-/** app.js parseIpv6 (line 627): sixteen bytes, or null. A zone ("%eth0") is ignored and an embedded IPv4 tail is understood. */
+/** app.js parseIpv6 (line 689): sixteen bytes, or null. A zone ("%eth0") is ignored and an embedded IPv4 tail is understood. */
 export function parseIpv6(text: string): number[] | null {
   let s = text;
   const zone = s.indexOf('%'); if (zone >= 0) s = s.slice(0, zone);
@@ -48,11 +48,11 @@ export function parseIpv6(text: string): number[] | null {
   return out;
 }
 
-/** app.js parseIp (line 649). */
+/** app.js parseIp (line 711). */
 export function parseIp(text: unknown): number[] | null { const s = String(text || ''); return s.indexOf(':') >= 0 ? parseIpv6(s) : parseIpv4(s); }
 
 export interface Net { bytes: number[]; bits: number }
-/** app.js parseNet (line 650): an address or CIDR subnet; null for MAC, host name and :interface rows. */
+/** app.js parseNet (line 712): an address or CIDR subnet; null for MAC, host name and :interface rows. */
 export function parseNet(text: unknown): Net | null {
   const parts = String(text || '').split('/'); if (parts.length > 2) return null;
   const b = parseIp(parts[0]); if (!b) return null;
@@ -61,7 +61,7 @@ export function parseNet(text: unknown): Net | null {
   return { bytes: b, bits };
 }
 
-/** app.js inNet (line 657). */
+/** app.js inNet (line 719). */
 export function inNet(ip: number[], net: Net): boolean {
   if (ip.length !== net.bytes.length) return false;
   for (let i = 0, left = net.bits; left > 0; i++, left -= 8) {
@@ -71,7 +71,7 @@ export function inNet(ip: number[], net: Net): boolean {
   return true;
 }
 
-/** app.js winningRow (line 665): the IP or subnet row FTL uses for `ip` (longest prefix, then highest id), or null. */
+/** app.js winningRow (line 727): the IP or subnet row FTL uses for `ip` (longest prefix, then highest id), or null. */
 export function winningRow(ip: number[], clients: ClientRow[]): ClientRow | null {
   let best: ClientRow | null = null, bestKey: number | null = null;
   clients.forEach((c) => {
@@ -83,7 +83,7 @@ export function winningRow(ip: number[], clients: ClientRow[]): ClientRow | null
   return best;
 }
 
-/** app.js deviceIps (line 675): every address of a network-table device, the one in an "ip-<addr>" hwaddr too. */
+/** app.js deviceIps (line 737): every address of a network-table device, the one in an "ip-<addr>" hwaddr too. */
 export function deviceIps(d: Pick<Device, 'hwaddr' | 'ips'>): string[] {
   const ips = (d.ips || []).map((i) => i.ip).filter(Boolean);
   const hw = d.hwaddr || '';
@@ -92,7 +92,7 @@ export function deviceIps(d: Pick<Device, 'hwaddr' | 'ips'>): string[] {
 }
 
 /**
- * app.js shadowRowsFor (line 688): client rows FTL would use instead of this MAC-registered child's own row, if they lack its pb groups.
+ * app.js shadowRowsFor (line 750): client rows FTL would use instead of this MAC-registered child's own row, if they lack its pb groups.
  * `services` is services.json's list (the page read its global catalog).
  */
 export function shadowRowsFor(addr: string, devices: Device[], clients: ClientRow[], byName: GroupsByName, paused: boolean,
@@ -111,14 +111,14 @@ export function shadowRowsFor(addr: string, devices: Device[], clients: ClientRo
   return out;
 }
 
-/** app.js deviceLabel (line 753): the first name FTL knows for a device, or ''. */
+/** app.js deviceLabel (line 815): the first name FTL knows for a device, or ''. */
 export function deviceLabel(d: Pick<Device, 'ips'> | null | undefined): string {
   if (!d) return '';
   const name = (d.ips || []).map((i) => i.name).filter(Boolean)[0];
   return name || '';
 }
 
-/** app.js normalizeAddr (line 895): a typed MAC (A4:83:E7:12:34:56), IPv4 or IPv6 address, tidied; null when it is none of them. */
+/** app.js normalizeAddr (line 957): a typed MAC (A4:83:E7:12:34:56), IPv4 or IPv6 address, tidied; null when it is none of them. */
 export function normalizeAddr(value: string | null | undefined): string | null {
   const v = (value || '').trim();
   if (MAC_RE.test(v)) return v.replace(/-/g, ':').toUpperCase();
@@ -128,7 +128,7 @@ export function normalizeAddr(value: string | null | undefined): string | null {
 }
 
 /**
- * app.js deviceAddr (line 905): the address to register a network-table entry by. A real MAC is stable. An "ip-<addr>" entry means FTL has
+ * app.js deviceAddr (line 967): the address to register a network-table entry by. A real MAC is stable. An "ip-<addr>" entry means FTL has
  * no MAC for it: prefer its IPv4 address, and offer nothing for an IPv6-only entry (phones rotate their IPv6 privacy addresses daily,
  * which would silently end the filtering).
  */

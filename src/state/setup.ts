@@ -1,5 +1,5 @@
-// The guided setup of one box: the page's setup list (Sinko web/app.js renderSetup line 1027, answerCounter line 1073, hideSetup line 1076),
-// the router check that ticks it, and adding a child's device (submitDevice, line 969). What the page did while drawing the list (write
+// The guided setup of one box: the page's setup list (Sinko web/app.js renderSetup line 1089, hideSetup line 1125),
+// the router check that ticks it, and adding a child's device (submitDevice, line 1031). What the page did while drawing the list (write
 // setup.done once everything is done) is a subscriber of the model's loads here, so it happens once whichever screen is open.
 import type { Client } from '../api/client';
 import {
@@ -27,11 +27,9 @@ export interface Setup {
   watch(): () => void;
   /** The live router check runs while at least one screen holds it. Returns release(). */
   followRouter(): () => void;
-  /** app.js answerCounter (line 1073): Yes or Not now to the counter question. */
-  answerCounter(yes: boolean): Promise<boolean>;
-  /** app.js hideSetup (line 1076): "Hide this list". */
+  /** app.js hideSetup (line 1125): "Hide this list". */
   hide(): Promise<boolean>;
-  /** app.js submitDevice (line 969): makes `addr` a child's device named `name`. */
+  /** app.js submitDevice (line 1031): makes `addr` a child's device named `name`. */
   addDevice(addr: string, name: string): Promise<void>;
 }
 
@@ -62,14 +60,14 @@ export function createSetup(deps: SetupDeps): Setup {
 
   function list(view?: BoxView): SetupList | null {
     const v = view || session.view.get();
-    return v.model ? setupList(v.model, v.boxInfo, client.clock.nowSec(), host.get()) : null;
+    return v.model ? setupList(v.model, client.clock.nowSec(), host.get()) : null;
   }
 
   function watch(): () => void {
     let saving = false, wasShown = false, written = false, seen = -1;
     const check = () => {
       // The page runs renderSetup when it draws, once per load, never on a change the page makes in between: a write's own update of the
-      // model (the counter's answer, from run()) would start this write while run() is about to load, and a load that reads the groups
+      // model (hiding the list, from run()) would start this write while run() is about to load, and a load that reads the groups
       // before this write lands would put setup.done back to false.
       const v = session.view.get();
       if (v.loadedAt === seen && v.model) return;
@@ -126,10 +124,6 @@ export function createSetup(deps: SetupDeps): Setup {
     };
   }
 
-  function answerCounter(yes: boolean): Promise<boolean> {
-    return session.run(() => session.writeState((st) => { st.telemetry = { on: yes }; }), t(yes ? 'boxCounterOnToast' : 'setupLaterToast'));
-  }
-
   function hide(): Promise<boolean> {
     return session.run(() => session.writeState((st) => { st.setup.done = true; }));
   }
@@ -153,5 +147,5 @@ export function createSetup(deps: SetupDeps): Setup {
     });
   }
 
-  return { session, host, router, list, watch, followRouter, answerCounter, hide, addDevice };
+  return { session, host, router, list, watch, followRouter, hide, addDevice };
 }

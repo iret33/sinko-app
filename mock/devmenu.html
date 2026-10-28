@@ -69,6 +69,13 @@
     </div>
   </section>
   <section>
+    <h2>Terms of use</h2>
+    <div class="row">
+      <button data-post="/__dev__/terms" data-body='{"agreed":0}'>Not answered yet (asked at the next sign-in)</button>
+      <button data-post="/__dev__/terms" data-body='{"agreed":1}'>Agreed</button>
+    </div>
+  </section>
+  <section>
     <h2>Updates</h2>
     <div class="row"><label>On offer</label><input id="latest" placeholder="3.2.0" size="8"><button id="setLatest">Set</button><button data-post="/__dev__/scheduler" data-body='{"latest":null}'>Up to date</button></div>
     <div class="row"><label>Update now ends</label>

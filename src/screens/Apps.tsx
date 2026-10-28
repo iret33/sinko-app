@@ -1,5 +1,5 @@
-// The Apps tab: the page's "Apps and sites" (Sinko web/index.html #services; app.js renderServices line 1184, toggleService line 804, setAll
-// line 811). Every app of services.json that has its pb-svc-<id> group, by category in the file's order: its monogram on its colour, its
+// The Apps tab: the page's "Apps and sites" (Sinko web/index.html #services; app.js renderServices line 1233, toggleService line 866, setAll
+// line 873). Every app of services.json that has its pb-svc-<id> group, by category in the file's order: its monogram on its colour, its
 // name in the current language, Allowed or Blocked. A tap blocks or allows it. While a timer runs nothing here can change (svcLocked). Under
 // the apps, on a box of 3.1.0 or later, what the box learned for them, with the way to My box's list.
 import { router } from 'expo-router';
@@ -15,7 +15,7 @@ import { Button, Notice, Screen, Section, Text, descent, font, radius, space, us
 import { useBox } from './boxParts';
 import { SessionToast } from './setupParts';
 
-/** app.js svcName (line 410). */
+/** app.js svcName (line 430). */
 function svcName(s: { name: string; ar: string }): string { return getLang() === 'ar' ? s.ar : s.name; }
 
 /** One app (the page's .tile): a toggle button; blocked, it is struck through on coral. */

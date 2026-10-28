@@ -1,7 +1,7 @@
 // The main page's actions against one box: an app blocked or allowed, all of them, Homework, the internet off and on, Free time and Offline
-// break, a child's device paused, resumed or removed, and bedtime. Sinko web/app.js applyRules (line 780), toggleService (line 804), setAll
-// (line 811), homework (line 816), heroAction (line 822), startTimer (line 841), restoreTimer (line 860), endTimer (line 869), togglePause
-// (line 871), removeKid (line 878) and saveBedtime (line 986), with what each writes decided in src/core/controls.ts.
+// break, a child's device paused, resumed or removed, and bedtime. Sinko web/app.js applyRules (line 842), toggleService (line 866), setAll
+// (line 873), homework (line 878), heroAction (line 884), startTimer (line 903), restoreTimer (line 922), endTimer (line 931), togglePause
+// (line 933), removeKid (line 940) and saveBedtime (line 1048), with what each writes decided in src/core/controls.ts.
 //
 // Each goes through run() with the key of the control it was started from, so the screen shows the progress there and keeps every other
 // control disabled until it is done. Each resolves true when it worked.
@@ -47,13 +47,13 @@ export interface Controls {
   saveBedtime(form: BedtimeForm): Promise<boolean>;
 }
 
-/** app.js svcName (line 410). */
+/** app.js svcName (line 430). */
 function svcName(s: { name: string; ar: string }): string { return getLang() === 'ar' ? s.ar : s.name; }
 
 export function createControls(session: BoxSession, client: Client): Controls {
   const model = (): Model | null => session.model();
 
-  /** app.js applyRules (line 780): one group after another, each kept in the model as soon as it is written. */
+  /** app.js applyRules (line 842): one group after another, each kept in the model as soon as it is written. */
   async function applyRules(blocked: Record<string, boolean>, offline?: boolean): Promise<void> {
     const m = model();
     if (!m) return;
@@ -64,7 +64,7 @@ export function createControls(session: BoxSession, client: Client): Controls {
     }
   }
 
-  /** app.js restoreTimer (line 860): the rules saved when the timer started, then no timer. */
+  /** app.js restoreTimer (line 922): the rules saved when the timer started, then no timer. */
   async function restoreTimer(): Promise<void> {
     const m = model();
     const r = m ? restoreRules(m.state) : null;
@@ -73,7 +73,7 @@ export function createControls(session: BoxSession, client: Client): Controls {
     await session.writeState((st) => { st.timer = null; });
   }
 
-  /** app.js endTimerIfAny (line 868). */
+  /** app.js endTimerIfAny (line 930). */
   function endTimerIfAny(): Promise<void> {
     return timerActive(model()) ? restoreTimer() : Promise.resolve();
   }

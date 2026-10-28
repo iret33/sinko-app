@@ -2,8 +2,8 @@
 // or shut-down request after a minute is withdrawn, so it cannot fire later by surprise (and the main screen does not say "Sinko is updating"
 // for ever). Whoever wrote the request and whichever screen is open, only this phone's own watching time counts, never a clock.
 //
-// Port of Sinko web/pb-box.js sweepStuckRequest (line 1230) and sweepStuckPower (line 1275), the decisions without the writes: the page
-// calls PBBox.sweep (line 1612) from renderUpdateBanner on every draw; here src/state/watch.ts calls stuck() after every load and writes.
+// Port of Sinko web/pb-box.js sweepStuckRequest (line 1236) and sweepStuckPower (line 1281), the decisions without the writes: the page
+// calls PBBox.sweep (line 1622) from renderUpdateBanner on every draw; here src/state/watch.ts calls stuck() after every load and writes.
 import { timing } from './box';
 import type { Marker, SinkoState } from './types';
 
@@ -41,7 +41,7 @@ export class StuckRequests {
   }
 }
 
-/** The writes that withdraw them (pb-box.js lines 1237 and 1282): only when the stored request is still the one that was watched. */
+/** The writes that withdraw them (pb-box.js lines 1243 and 1282): only when the stored request is still the one that was watched. */
 export function withdrawUpdate(marker: Marker): (st: SinkoState) => void {
   return (s) => { if (s.update.request === marker) s.update.request = null; };
 }

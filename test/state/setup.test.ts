@@ -1,9 +1,10 @@
-// The guided setup against the development box (npm run mock -- --open): the claim, then every step of the setup list done through the
-// box's dev endpoints (devices that ask the box, queries), setup.done written once, "Hide this list", adding a device the way submitDevice
-// does (with the DNS cache cleared after it, which the page does not do), and "Check this device" on a box whose clock is not the phone's.
+// The guided setup against the development box (npm run mock -- --open): the claim and the terms of use, then every step of the setup list
+// done through the box's dev endpoints (devices that ask the box, queries), setup.done written once, "Hide this list", adding a device the
+// way submitDevice does (with the DNS cache cleared after it, which the page does not do), and "Check this device" on a box whose clock is
+// not the phone's.
 import assert from 'node:assert/strict';
 
-import { pickerEntries, routerAddress } from '../../src/core';
+import { pickerEntries, routerAddress, termsChoices } from '../../src/core';
 import { setLang } from '../../src/i18n';
 import {
   DEVICE_CHECK, createBoxesStore, createConnection, createDeviceCheck, createSessions, createSetup, type BoxSession, type Connection, type KeyValueStorage,
@@ -53,22 +54,31 @@ beforeAll(async () => {
   await conn.check();
   assert.equal(conn.gate.get().phase, 'claim');
   await conn.claim('a-parent-password');
+  // Then the terms of use come, before the tabs (box_smoke.py), with both choices switched on and nothing decided before the parent agrees.
+  assert.equal(conn.gate.get().phase, 'terms');
+  ({ session, client } = conn.current.get() as { session: BoxSession; client: Client });
+  const before = session.model()!.state;
+  assert.deepEqual([before.terms, before.learn, before.telemetry], [{ agreed: 0 }, { on: false }, { on: null }]);
+  const choices = termsChoices(before, session.view.get().boxInfo);
+  assert.deepEqual(choices, { counter: true, learn: true, count: true }, 'the mock box has a counter address');
+  await conn.agreeTerms(choices);
   assert.equal(conn.gate.get().phase, 'ready');
+  const agreed = JSON.parse((await client.call<{ groups: { comment: string }[] }>('GET', '/api/groups/pb-state')).groups[0].comment);
+  assert.deepEqual([agreed.terms, agreed.learn, agreed.telemetry], [{ agreed: 1 }, { on: true }, { on: true }], 'agreeing records both choices');
   assert.equal(conn.takeFreshClaim(b.id), true, 'the guided setup opens right after the claim');
   assert.equal(conn.takeFreshClaim(b.id), false, 'once');
-  ({ session, client } = conn.current.get() as { session: BoxSession; client: Client });
   setup = createSetup({ session, client, address: () => conn.address(), setTimeout: (f) => { timers.push(f); return timers.length; }, clearTimeout: () => {} });
 });
 afterAll(async () => { await box.stop(); });
 
-test('the whole setup list: the router, the first child\'s device and the counter; then setup.done is written once', async () => {
+test('the whole setup list: the router and the first child\'s device; then setup.done is written once', async () => {
   await quietForDays(8);                                        // only devices from more than a week ago: the router step is not done
   await session.load();
   await eventually(() => setup.host.get() !== '', 3000, 'the address the app talks to the box at');
   assert.equal(setup.host.get(), '127.0.0.1');
   assert.equal(routerAddress(session.view.get().boxInfo, setup.host.get()), '192.168.1.50', 'the router is given box.json\'s address');
   let list = setup.list()!;
-  assert.deepEqual(list.items, [{ id: 'pw', done: true }, { id: 'router', done: false }, { id: 'child', done: false }, { id: 'counter', done: false }]);
+  assert.deepEqual(list.items, [{ id: 'pw', done: true }, { id: 'router', done: false }, { id: 'child', done: false }]);
   const stop = setup.watch();
   sent.length = 0;
 
@@ -88,7 +98,8 @@ test('the whole setup list: the router, the first child\'s device and the counte
   await eventually(() => setup.list()!.items[1].done, 5000, 'the model to be loaded again and the step ticked');
   release();
 
-  // The first child's device: from the picker, as submitDevice adds it, then the DNS cache is cleared.
+  // The first child's device: from the picker, as submitDevice adds it, then the DNS cache is cleared. With it everything is done, and
+  // setup.done is written by the watcher, once.
   const entries = pickerEntries(session.model()!, client.clock.nowSec());
   assert.deepEqual(entries.map((e) => [e.label, e.mine]).slice(0, 2), [['Sara-iPad', true], ['ali-galaxy', false]]);
   const ali = entries.find((e) => e.label === 'ali-galaxy')!;
@@ -99,13 +110,7 @@ test('the whole setup list: the router, the first child\'s device and the counte
   assert.ok(what().indexOf('POST /api/action/restartdns') > what().indexOf('POST /api/clients'), 'the cache is cleared after the device is added');
   assert.equal(plain(session.view.get().notice?.text), 'Ali added');
   assert.deepEqual(session.model()!.kids.map((k) => k.name), ['Ali']);
-  list = setup.list()!;
-  assert.deepEqual(list.items.map((i) => i.done), [true, true, true, false]);
-  assert.equal(doneWrites(), 0, 'not done yet');
-
-  // The counter question, and with it everything: setup.done is written by the watcher, once.
-  await setup.answerCounter(true);
-  assert.equal(session.model()!.state.telemetry.on, true);
+  assert.deepEqual(setup.list()!.items.map((i) => i.done), [true, true, true]);
   await eventually(() => session.model()!.state.setup.done === true, 5000, 'setup.done');
   assert.equal(session.view.get().notice?.text, 'Everything is set up.', 'the list had been shown');
   for (let i = 0; i < 3; i++) await session.load();
@@ -118,15 +123,16 @@ test('the whole setup list: the router, the first child\'s device and the counte
   stop();
 });
 
-test('"Hide this list" writes setup.done with steps left; "Not now" answers the counter with false', async () => {
-  await session.writeState((st) => { st.setup.done = false; st.telemetry = { on: null }; });
-  assert.equal(setup.list()!.hide, false);
-  await setup.answerCounter(false);
-  assert.equal(session.model()!.state.telemetry.on, false);
-  assert.equal(session.view.get().notice?.text, 'Okay. You can change this in My box.');
+test('"Hide this list" writes setup.done with steps left, and keeps the terms that were agreed', async () => {
+  await quietForDays(8);                                        // the router step is not done any more
+  await session.writeState((st) => { st.setup.done = false; });
+  await session.load();
+  assert.deepEqual([setup.list()!.items[1].done, setup.list()!.hide], [false, false]);
   await setup.hide();
   assert.equal(session.model()!.state.setup.done, true);
   assert.equal(setup.list()!.hide, true);
+  const stored = JSON.parse((await client.call<{ groups: { comment: string }[] }>('GET', '/api/groups/pb-state')).groups[0].comment);
+  assert.deepEqual(stored.terms, { agreed: 1 }, 'every write from the app keeps terms.agreed');
 });
 
 test('adding an address that has a client row already keeps its groups; an IP row that overrides it is said', async () => {

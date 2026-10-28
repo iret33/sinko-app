@@ -314,13 +314,14 @@ export function passwordProblem(current: string, next: string, again: string): '
 }
 
 /**
- * pb-box.js keepBoxFields (line 573). After a restore the stored state is the BACKUP's: this returns the mutator that puts back what belongs
- * to the box and not to the family's rules; the timer, bedtime and whether bedtime is on right now come from the backup.
+ * pb-box.js keepBoxFields (line 573). After a restore the stored state is the BACKUP's (an old counter answer and an old agreement to the
+ * terms among it): this returns the mutator that puts back what belongs to the box and not to the family's rules; the timer, bedtime and
+ * whether bedtime is on right now come from the backup.
  */
 export function keepBoxFields(before: SinkoState): (st: SinkoState) => void {
   return (st) => {
     st.update = before.update; st.power = before.power; st.telemetry = before.telemetry;
-    st.community = before.community; st.setup = before.setup;
+    st.community = before.community; st.setup = before.setup; st.terms = before.terms;
   };
 }
 
@@ -333,12 +334,12 @@ export function hasSinkoGroups(groups: unknown): boolean {
   return REQUIRED_GROUPS.every((n) => names[n]);
 }
 
-export type LinkKey = 'home' | 'issues' | 'releases' | 'privacy' | 'license' | 'support' | 'buy';
+export type LinkKey = 'home' | 'issues' | 'releases' | 'privacy' | 'terms' | 'license' | 'support' | 'buy';
 /** pb-box.js safeLinks (line 589): only https links from links.json are shown; anything else is dropped. */
 export function safeLinks(raw: unknown): Partial<Record<LinkKey, string>> {
   const r = raw as Record<string, unknown> | null | undefined;
   const out: Partial<Record<LinkKey, string>> = {};
-  (['home', 'issues', 'releases', 'privacy', 'license', 'support', 'buy'] as const).forEach((k) => {
+  (['home', 'issues', 'releases', 'privacy', 'terms', 'license', 'support', 'buy'] as const).forEach((k) => {
     const v = r && typeof r[k] === 'string' ? (r[k] as string).trim() : '';
     if (/^https:\/\/[^\s"'<>]+$/.test(v)) out[k] = v;
   });

@@ -1,4 +1,4 @@
-// My box: Sinko web/pb-box.js's sheet (lines 608-1612) for the app's tab. While the tab is in front and the app is not in the background it
+// My box: Sinko web/pb-box.js's sheet (lines 614-1622) for the app's tab. While the tab is in front and the app is not in the background it
 // reads the shared state every 4 s (every 1.5 s while a request of this phone is on its way) and the box's health every 15 s, follows what
 // the parent asked for (src/core/flows.ts decides), and does what the sheet's buttons do: Update now, Check again, the switches, Allow
 // again, the password, backup and restore, restart and shut down. The screen (src/screens/MyBox.tsx) asks the questions and draws `view`.
@@ -20,7 +20,7 @@ import type { BoxSession } from './model';
 import { createStore, type Store } from './store';
 import type { BoxWatch } from './watch';
 
-/** pb-box.js health (line 620): the five readings, each null when it could not be read. */
+/** pb-box.js health (line 626): the five readings, each null when it could not be read. */
 export interface Health { system: unknown; sensors: unknown; blocking: unknown; host: unknown; devices: unknown }
 
 /** A line under a card (the page's .box-msg): '' calm, 'warn' or 'bad'. */
@@ -39,7 +39,7 @@ export interface BoxFiles {
   offer(bytes: Uint8Array, name: string): Promise<void>;
 }
 
-/** pb-box.js onRestore (line 1537): a file bigger than this is not a Sinko backup. */
+/** pb-box.js onRestore (line 1547): a file bigger than this is not a Sinko backup. */
 export const RESTORE_MAX_BYTES = 20 * 1024 * 1024;
 /** How long the box may take over a backup or an import (the page waits as long as it takes; a phone gives up at last). */
 export const TELEPORTER_TIMEOUT_MS = 120000;
@@ -78,11 +78,11 @@ export type PasswordResult = { ok: true } | { ok: false; error: string; focus: P
 
 export interface MyBox {
   view: Store<MyBoxView>;
-  /** The tab is in front (pb-box.js open, line 672): polling runs while the app is in front too. Returns blur() (onClose, line 692). */
+  /** The tab is in front (pb-box.js open, line 678): polling runs while the app is in front too. Returns blur() (onClose, line 698). */
   focus(): () => void;
-  /** Update now, or Try again (onUpdate, line 1356). */
+  /** Update now, or Try again (onUpdate, line 1362). */
   update(): Promise<void>;
-  /** Check again (onCheck, line 1368). */
+  /** Check again (onCheck, line 1374). */
   check(): Promise<void>;
   /** Automatic updates, learning, the counter (onAuto, onLearn, onCounter). Resolves whether it was written. */
   setSwitch(which: Switch, on: boolean): Promise<boolean>;
@@ -99,7 +99,7 @@ export interface MyBox {
   power(action: PowerAction): Promise<void>;
   /** The update card's Sign in, after the box forgot the session during an update. */
   signInAgain(): void;
-  /** pb-box.js reset (line 663): the session ended. Nothing waited for, read or said stays for the next sign-in. */
+  /** pb-box.js reset (line 669): the session ended. Nothing waited for, read or said stays for the next sign-in. */
   reset(): void;
 }
 
@@ -114,7 +114,7 @@ export interface MyBoxDeps {
   setTimeout?: (f: () => void, ms: number) => unknown;
   clearTimeout?: (id: unknown) => void;
   random?: () => number;
-  /** The wait between two tries of a restore's steps (pb-box.js retry, line 1518). */
+  /** The wait between two tries of a restore's steps (pb-box.js retry, line 1528). */
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -167,7 +167,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
   function fromModel(): void { const m = session.model(); if (m) flows.st = m.state; }
 
   // ------------------------------------------------------------------ reading the box
-  /** pb-box.js readState (line 1177). */
+  /** pb-box.js readState (line 1183). */
   function readState(): Promise<SinkoState> {
     return client.call<{ groups?: Group[] }>('GET', '/api/groups/pb-state').then((j) => {
       const g = (j.groups || [])[0];
@@ -175,12 +175,12 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     });
   }
 
-  /** pb-box.js pollState (line 1183). A 401 went to sessionLost already (the connection hands it to this screen while it is in front). */
+  /** pb-box.js pollState (line 1189). A 401 went to sessionLost already (the connection hands it to this screen while it is in front). */
   function pollState(): Promise<void> {
     return readState().then((next) => {
       const out = flows.stateArrived(next, boxNow());
       if (out.withdraw !== null) withdrawOwnPower(out.withdraw);
-      watch.sweep(next);                                         // sweepStuckRequest and sweepStuckPower (trackFlows, line 1220)
+      watch.sweep(next);                                         // sweepStuckRequest and sweepStuckPower (trackFlows, line 1226)
       if (out.updateEnded) void afterUpdateOk();
       if (out.backFromRestart) { end(t('boxBackNote')); return; }
       if (out.readHealth) loadHealth().catch(noop);
@@ -189,7 +189,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     }, (e: unknown) => { if (!is401(e)) throw e; });
   }
 
-  /** pb-box.js loadHealth (line 1312): each reading may fail on its own (a board with no sensor, an older Pi-hole); the rest still shows. */
+  /** pb-box.js loadHealth (line 1318): each reading may fail on its own (a board with no sensor, an older Pi-hole); the rest still shows. */
   function loadHealth(): Promise<void> {
     let netFail: unknown = null;
     const get = (path: string) => client.call('GET', path).then((j) => j, (e: unknown) => {
@@ -207,7 +207,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     }, (e: unknown) => { if (!is401(e)) throw e; });
   }
 
-  /** pb-box.js loadHosts (line 1333): Pi-hole's local records, for the addresses. */
+  /** pb-box.js loadHosts (line 1339): Pi-hole's local records, for the addresses. */
   function loadHosts(): void {
     client.call<{ config?: { dns?: { hosts?: unknown } } }>('GET', '/api/config/dns/hosts').then((j) => {
       const h = j && j.config && j.config.dns && j.config.dns.hosts;
@@ -215,25 +215,25 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
       draw();
     }, () => { hosts = []; draw(); });
   }
-  /** pb-box.js loadPihole (line 1343): an answer that is not a plain version, or none, leaves what was known, and says nothing. */
+  /** pb-box.js loadPihole (line 1349): an answer that is not a plain version, or none, leaves what was known, and says nothing. */
   function loadPihole(): void {
     client.call('GET', '/api/info/version').then((j) => {
       const v = piholeVersion(j);
       if (v && v !== pihole) { pihole = v; draw(); }
     }, noop);
   }
-  /** pb-box.js loadLinks (line 1349): once. */
+  /** pb-box.js loadLinks (line 1355): once. */
   function loadLinks(): void {
     if (links) return;
     client.call('GET', '/pb/links.json', { noSid: true, quiet401: true }).then((j) => { links = safeLinks(j); draw(); }, () => { links = {}; draw(); });
   }
-  /** pb-box.js fetchVersion (line 1293): /pb/version.txt, '' when it is not a version. */
+  /** pb-box.js fetchVersion (line 1299): /pb/version.txt, '' when it is not a version. */
   function fetchVersion(): Promise<string> {
     return client.call<{ text: string }>('GET', '/pb/version.txt', { text: true, noSid: true, quiet401: true })
       .then((r) => { const s = String(r.text || '').trim(); return parseSemver(s) ? s : ''; }, () => '');
   }
   /**
-   * pb-box.js afterUpdateOk (line 1297): an update ended well. The page reloads itself for the new version; the app reads the box's version
+   * pb-box.js afterUpdateOk (line 1303): an update ended well. The page reloads itself for the new version; the app reads the box's version
    * file and box.json again and says what the box runs now (a toast only when the version changed under this phone's eyes).
    */
   async function afterUpdateOk(): Promise<void> {
@@ -250,7 +250,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     draw();
   }
 
-  // ------------------------------------------------------------------ polling (startPolling, line 1130)
+  // ------------------------------------------------------------------ polling (startPolling, line 1136)
   function stopPolling(): void {
     if (poller) { poller.stop(); poller = null; }
     if (unwake) { unwake(); unwake = null; }
@@ -265,16 +265,16 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     });
     setEvery();
     poller.start();
-    unwake = wakeOnActive(poller, appState);                     // the page's visibilitychange (init, line 658)
+    unwake = wakeOnActive(poller, appState);                     // the page's visibilitychange (init, line 664)
   }
-  /** pb-box.js setFast (line 1141). */
+  /** pb-box.js setFast (line 1147). */
   function setEvery(): void { if (poller) poller.tasks[0].every = flows.stateEvery(); }
-  /** pb-box.js pollSoon (line 1143): after a request was written, look at the state right away instead of waiting for the next round. */
+  /** pb-box.js pollSoon (line 1149): after a request was written, look at the state right away instead of waiting for the next round. */
   function pollSoon(): void {
     setEvery();
     if (poller) pollState().catch((e: unknown) => { if (isSilent(e)) markDown(); });
   }
-  /** pb-box.js markDown (line 1150), with goStale (line 1145) after timing.healthDown. */
+  /** pb-box.js markDown (line 1156), with goStale (line 1151) after timing.healthDown. */
   function markDown(): void {
     const started = flows.boxDown();
     if (started) later(() => { if (flows.goStale(started)) { health = null; draw(); } }, timing.healthDown + 50);
@@ -282,7 +282,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     draw();
   }
 
-  /** pb-box.js sessionLost (line 1167): what a session the box forgot means while this screen is in front. */
+  /** pb-box.js sessionLost (line 1173): what a session the box forgot means while this screen is in front. */
   function sessionLost(): void {
     const what = flows.lost();
     if (what === 'backNote') { end(t('boxBackNote')); return; }
@@ -305,7 +305,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     draw();
   }
 
-  /** pb-box.js withdrawOwnPower (line 1247): only while the stored request is still this phone's marker. */
+  /** pb-box.js withdrawOwnPower (line 1253): only while the stored request is still this phone's marker. */
   function withdrawOwnPower(marker: Marker): void {
     session.writeState(withdrawPower(marker)).catch(noop);
   }
@@ -320,7 +320,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     draw();
     loadLinks(); loadHosts(); loadPihole();
     fetchVersion().then((v) => { if (v) { installed = v; draw(); } }, noop);
-    session.load().then(draw, noop);                              // refreshBoxInfo (line 688), and what the box learned
+    session.load().then(draw, noop);                              // refreshBoxInfo (line 694), and what the box learned
     startPolling();
     return blur;
   }
@@ -332,11 +332,11 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     if (unwatch) { unwatch(); unwatch = null; }
     const marker = flows.leave();
     if (marker !== null) withdrawOwnPower(marker);
-    session.load().catch(noop);                                   // onClose (line 697): whatever was done here shows on the other tabs
+    session.load().catch(noop);                                   // onClose (line 703): whatever was done here shows on the other tabs
   }
 
   // ------------------------------------------------------------------ actions
-  /** pb-box.js onUpdate (line 1356) and onCheck (line 1368). */
+  /** pb-box.js onUpdate (line 1362) and onCheck (line 1374). */
   async function ask(kind: 'update' | 'check'): Promise<void> {
     const mine = kind === 'update' ? flows.askUpdate() : flows.askCheck();
     if (!mine) return;
@@ -364,7 +364,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
   const SWITCH_TOAST: Record<Switch, [string, string]> = {
     auto: ['boxAutoOn', 'boxAutoOff'], learn: ['boxLearnOnToast', 'boxLearnOffToast'], counter: ['boxCounterOnToast', 'boxCounterOffToast'],
   };
-  /** pb-box.js onAuto (line 1378), onLearn (line 1387) and onCounter (line 1410). */
+  /** pb-box.js onAuto (line 1384), onLearn (line 1393) and onCounter (line 1416). */
   async function setSwitch(which: Switch, on: boolean): Promise<boolean> {
     switching[which] = on;
     draw();
@@ -383,7 +383,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
   }
 
   /**
-   * pb-box.js onAllowAgain (line 1398): "Allow again", as `sinko learn forget` does it. The rule stays, switched off, with a comment that keeps
+   * pb-box.js onAllowAgain (line 1404): "Allow again", as `sinko learn forget` does it. The rule stays, switched off, with a comment that keeps
    * the box from learning the name again (bin/sinko take_back_rule). Pi-hole applies the change at once.
    */
   async function allowAgain(r: LearnedRule): Promise<boolean> {
@@ -407,7 +407,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
   }
 
   /**
-   * What a failed check of the current password means (pb-box.js onPassword, lines 1468-1480), from FTL's answers as the sign-in screen reads
+   * What a failed check of the current password means (pb-box.js onPassword, lines 1474-1490), from FTL's answers as the sign-in screen reads
    * them (auth.ts signInProblem). The page reads a wrong or reused code as "the session ended" and says nothing: FTL answers those with an
    * error object and no session. Here they are the code's problems.
    */
@@ -428,7 +428,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
   }
 
   /**
-   * pb-box.js onPassword (line 1444). 1. The current password is proved the way signing in does, which opens a second session that is
+   * pb-box.js onPassword (line 1450). 1. The current password is proved the way signing in does, which opens a second session that is
    * deleted again at once. 2. The new one is set (PATCH /api/config); Pi-hole ends every session when it changes, this phone's too, so the
    * session ends with loginPwChanged (and Keep me signed in keeps the new password).
    */
@@ -472,7 +472,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     }
   }
 
-  /** pb-box.js onBackup (line 1485): Pi-hole's Teleporter archive, kept on the phone and offered with the share sheet. */
+  /** pb-box.js onBackup (line 1495): Pi-hole's Teleporter archive, kept on the phone and offered with the share sheet. */
   async function backup(): Promise<void> {
     if (backupState.busy) return;
     backupState.busy = true; backupState.message = null;
@@ -489,14 +489,14 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     }
   }
 
-  /** pb-box.js postImport (line 1512): only the tables of children's devices, apps and rules, spelled out. */
+  /** pb-box.js postImport (line 1522): only the tables of children's devices, apps and rules, spelled out. */
   function postImport(part: UploadPart, name: string): Promise<unknown> {
     const fd = new FormData();
     fd.append('file', part as Blob, name);
     fd.append('import', JSON.stringify(RESTORE_IMPORT));
     return client.call('POST', '/api/teleporter', { form: fd, timeoutMs: TELEPORTER_TIMEOUT_MS });
   }
-  /** pb-box.js retry (line 1518): a 401 is not tried again. */
+  /** pb-box.js retry (line 1528): a 401 is not tried again. */
   function retry<T>(fn: () => Promise<T>, times: number, ms: number): Promise<T> {
     return fn().catch((e: unknown) => {
       if (times <= 1 || is401(e)) throw e;
@@ -504,7 +504,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     });
   }
   /**
-   * pb-box.js rebuildLists (line 1529): asks the box to rebuild its block lists and waits until it has finished (minutes on a small board,
+   * pb-box.js rebuildLists (line 1539): asks the box to rebuild its block lists and waits until it has finished (minutes on a small board,
    * so no time limit). Pi-hole answers 200 and streams the text of the run first, so the verdict comes from the text. Never fails: a rebuild
    * that fails must not turn a restore that worked into "could not be restored" (the box rebuilds them overnight anyway).
    */
@@ -518,7 +518,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
   }
 
   /**
-   * pb-box.js onRestore (line 1533), after the question. The state before is kept (what a restore must not take from this box: see
+   * pb-box.js onRestore (line 1543), after the question. The state before is kept (what a restore must not take from this box: see
    * keepBoxFields), and a copy of everything now, the way back if the file turns out not to be a Sinko backup. Pi-hole accepts a zip with
    * nothing it can use and says so only in its list of what it processed: that is "nothing was changed". Then the lists are rebuilt.
    */
@@ -562,7 +562,7 @@ export function createMyBox(deps: MyBoxDeps): MyBox {
     }
   }
 
-  /** pb-box.js onPower (line 1586), after the question: asked again, since an update may have started on another phone while it was open. */
+  /** pb-box.js onPower (line 1596), after the question: asked again, since an update may have started on another phone while it was open. */
   async function power(action: PowerAction): Promise<void> {
     const mine = flows.askPower(action);
     if (!mine) { draw(); return; }

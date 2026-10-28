@@ -1,4 +1,4 @@
-// The page's #claim (Sinko web/index.html) and claim() (web/app.js line 548): the box has Sinko and no password yet, so the parent chooses
+// The page's #claim (Sinko web/index.html) and claim() (web/app.js line 568): the box has Sinko and no password yet, so the parent chooses
 // one. The phone's password manager may keep it: the fields say "new password" to iOS (textContentType) and Android (autofill hints).
 import { useState } from 'react';
 

@@ -1,5 +1,5 @@
 // The refresh of the selected box (src/state/refresh.ts) on a fake clock: every 30 s while the app is in front and nothing runs, never while
-// it is in the background, and at once when it comes back (Sinko web/app.js startPolling, line 1336, and its visibilitychange, line 1426).
+// it is in the background, and at once when it comes back (Sinko web/app.js startPolling, line 1383, and its visibilitychange, line 1475).
 import assert from 'node:assert/strict';
 
 import type { AppStateLike } from '../../src/core';

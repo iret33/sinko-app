@@ -1,5 +1,5 @@
 // Signing in to a box: whether it has a password yet, choosing the first one (the claim), and what a failed sign-in means. Modelled on
-// Sinko web/app.js noPasswordSet (line 532), sinkoInstalled (line 537), claim (line 548) and login (line 582), and on what Pi-hole's FTL
+// Sinko web/app.js noPasswordSet (line 552), sinkoInstalled (line 557), claim (line 568) and login (line 644), and on what Pi-hole's FTL
 // answers (src/api/auth.c: get_session_object and api_auth).
 import { ApiError, type Client } from '../api/client';
 import { G } from '../core/groups';
@@ -11,7 +11,7 @@ export interface AuthAnswer { session?: SessionAnswer; error?: { key?: unknown; 
 /**
  * No password is set. FTL answers a box without one with { valid: true, sid: null, validity: -1 } (get_session_object, API_AUTH_EMPTYPASS),
  * and a request that carried a session with { valid: true, sid: "<the session>", validity: <seconds left> }. The page asks for valid
- * alone (app.js noPasswordSet, line 532: r.ok && valid); the app asks for all three, so a session that went along by accident (a stray
+ * alone (app.js noPasswordSet, line 552: r.ok && valid); the app asks for all three, so a session that went along by accident (a stray
  * cookie in some fetch) cannot make a claimed box look open.
  */
 export function noPasswordSet(answer: unknown): boolean {
@@ -28,8 +28,8 @@ export type BoxAccess =
   | { kind: 'claimed'; totp: boolean };
 
 /**
- * app.js boot (line 1382): GET /api/auth without a session, then, for a box with no password, GET /api/groups (app.js sinkoInstalled,
- * line 537). Rejects with status 0 when the box does not answer.
+ * app.js boot (line 1430): GET /api/auth without a session, then, for a box with no password, GET /api/groups (app.js sinkoInstalled,
+ * line 557). Rejects with status 0 when the box does not answer.
  */
 export async function boxAccess(client: Client): Promise<BoxAccess> {
   let answer: unknown;
@@ -63,13 +63,13 @@ export type ClaimResult =
   /** Nothing was saved. */
   | { kind: 'failed'; status: number; message: string };
 
-/** How claim() waits between sign-in attempts (app.js claim, line 548: four tries, 1.2 s apart). */
+/** How claim() waits between sign-in attempts (app.js claim, line 568: four tries, 1.2 s apart). */
 export const CLAIM_RETRY = { tries: 4, delayMs: 1200 };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
- * app.js claim (line 548), after the form's checks (passwordProblem): PATCH /api/config with the password, without a session and without
+ * app.js claim (line 568), after the form's checks (passwordProblem): PATCH /api/config with the password, without a session and without
  * signing out on a 401; then POST /api/auth, tried up to four times 1.2 s apart while Pi-hole is busy applying the change (no answer, or
  * a 5xx).
  */
@@ -107,7 +107,7 @@ export type SignInProblem =
   | 'other';
 
 /**
- * The page's reading of a failed sign-in (app.js login, line 600), made exact with FTL's answers (src/api/auth.c api_auth): the password
+ * The page's reading of a failed sign-in (app.js login, line 662), made exact with FTL's answers (src/api/auth.c api_auth): the password
  * is checked first and a wrong one is the 401 that carries a session; then the code, whose problems are an error object without a
  * session; and a 429 says in its key whether the sessions are full or the box is slowing down wrong tries.
  */

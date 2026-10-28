@@ -6,9 +6,10 @@ of Pi-hole v6. This repository holds the app; Sinko itself is the source of trut
 So far it has the way in, the guided setup, the main controls, the live picture, My box, widgets and alerts, the demo, and the groundwork. The way in goes from "the app is opened for the first
 time" to "signed in": it finds the box on the home Wi-Fi (Bonjour, `sinko.local`, a scan of the Wi-Fi, or an address typed by hand), lets
 the parent choose the password of a new box or sign in, keeps the session (and, when asked, the password) on the phone, and speaks English
-and Arabic. The guided setup opens right after the password is chosen and stays on Home as the page's checklist until it is done: telling
-the router to use Sinko (with a live check that a device uses the box), setting Sinko on one device by hand (with "Check this device"),
-adding the first child's device, and the counter question.
+and Arabic. A box from Sinko 3.2.1 on shows its terms of use first, with the choices for learning and the counter, until the parent agrees.
+The guided setup opens right after the password is chosen and stays on Home as the page's checklist until it is done: telling the router
+to use Sinko (with a live check that a device uses the box), setting Sinko on one device by hand (with "Check this device") and adding the
+first child's device.
 
 Signed in, the app has five native tabs. **Home**: the hero (a timer counting down on the box's clock with End now, the internet off at
 bedtime or by hand with Turn internet on, or children online with Turn internet off), the banners (the box's scheduler is silent; an update
@@ -93,7 +94,8 @@ of updates, restarts and shut-downs, and more (see [MOCK-GAPS.md](MOCK-GAPS.md))
   ends bedtime now (Clock and scheduler), and sends a child's queries, sets a privacy level or switches blocking off (Live picture).
 - The parent page itself: <http://127.0.0.1:8080/> (Sinko's own `web/`), to compare with the app: both change the same box.
 - Options: `npm run mock -- --open` (no password set, for the claim screen), `-- --live` (demo traffic), `-- --update 3.2.0` (a newer
-  version on offer), `-- --old-box` (no `/pb/box.json`), `-- --port 8090`, `-- --host 0.0.0.0` (lets a real phone on the Wi-Fi in).
+  version on offer), `-- --old-box` (no `/pb/box.json`), `-- --no-terms` (the terms of use not answered yet), `-- --port 8090`,
+  `-- --host 0.0.0.0` (lets a real phone on the Wi-Fi in).
 - The mock box does not announce itself. To see the app find a box by Bonjour, start it with `-- --host 0.0.0.0` and announce it from
   this computer the way Sinko 3.2 does (`dns-sd -R sinko-test _sinko._tcp local 8080 v=1 path=/ info=/pb/box.json`): the find screen
   then lists it at this computer's Wi-Fi address, port 8080, which only Bonjour can find.

@@ -15,7 +15,7 @@ import {
   createBoxesStore, createConnection, createMyBox, createSessions, createWatch, type BoxFiles, type BoxSession, type Connection, type KeyValueStorage,
   type Model, type MyBox, type SecretStorage,
 } from '../../src/state';
-import { eventually, startMockBox, type MockBox } from '../mockBox';
+import { eventually, newerVersions, startMockBox, type MockBox } from '../mockBox';
 
 const memory = (): KeyValueStorage => {
   const m = new Map<string, string>();
@@ -83,15 +83,16 @@ beforeAll(async () => {
 afterAll(async () => { await box.stop(); });
 
 test('Update now, followed to the end: starting, running while the box goes quiet, updated, and the box\'s version read again', async () => {
-  await box.dev('/scheduler', { latest: '3.2.0', update: { outcome: 'ok', rolledBack: null, runSeconds: 10, outageSeconds: 4 } });
+  const v = await newerVersions(box);
+  await box.dev('/scheduler', { latest: v.next, update: { outcome: 'ok', rolledBack: null, runSeconds: 10, outageSeconds: 4 } });
   const blur = my.focus();
   try {
     await eventually(() => my.view.get().installed !== '', 5000, 'the installed version');
     const before = my.view.get().installed;
-    assert.notEqual(before, '3.2.0');
+    assert.equal(before, v.installed);
     await my.check();
     await eventually(() => my.view.get().update?.phase === 'available', 10000, 'the newer version');
-    assert.equal(my.view.get().update!.v, '3.2.0');
+    assert.equal(my.view.get().update!.v, v.next);
     await my.update();
     assert.deepEqual([my.view.get().update!.phase, my.view.get().update!.locked], ['starting', true], 'at once');
     const phases = new Set<string>();
@@ -102,10 +103,10 @@ test('Update now, followed to the end: starting, running while the box goes quie
     } finally { stop(); }
     assert.ok(phases.has('running'), [...phases].join());
     assert.ok(waiting.has(true), 'the box went quiet while it installed');
-    await eventually(() => my.view.get().updatedTo === '3.2.0', 10000, 'the version read again');
-    assert.equal(my.view.get().installed, '3.2.0', '/pb/version.txt');
-    assert.equal(session.view.get().boxInfo!.version, '3.2.0', 'box.json');
-    assert.ok(notices.includes('Your box is updated to Sinko ⁦3.2.0⁩.'), notices.join(' | '));
+    await eventually(() => my.view.get().updatedTo === v.next, 10000, 'the version read again');
+    assert.equal(my.view.get().installed, v.next, '/pb/version.txt');
+    assert.equal(session.view.get().boxInfo!.version, v.next, 'box.json');
+    assert.ok(notices.includes('Your box is updated to Sinko ⁦' + v.next + '⁩.'), notices.join(' | '));
     assert.equal(my.view.get().update!.locked, false);
   } finally {
     blur();

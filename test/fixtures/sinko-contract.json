@@ -1,9 +1,9 @@
 {
-  "sinkoVersion": "3.1.0",
-  "commit": "ec04916af0f86f6efa89daa512a6aad9cf04a302",
+  "sinkoVersion": "3.2.1",
+  "commit": "863c21b0d76666c69eaeb05fa1a0fa6b9665dafc",
   "dirty": false,
   "files": {
-    "state-cases.json": "dea437e2521d9a928366d90d8197675dec8c919fa024096f828dc671516a02be",
+    "state-cases.json": "6bcf07ddd662d25288eedf0a7afd6f5db48a0c30f8c020514bdf79ecc88fbee3",
     "learned-rule-cases.json": "43c23fb80c287233bcbb35714efd1ff7814beb64cd33ccb2d46706ec2d5db471"
   }
 }

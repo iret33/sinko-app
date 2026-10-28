@@ -1,10 +1,11 @@
-// The setup list and the add sheet, ported from Sinko web/app.js (routerPointsHere, renderSetup, renderHelp, renderPicker, submitDevice), with
-// the cases of Sinko's tests/box_smoke.py ("the setup list") and tests/test_page_scheduler.py (the counter question).
+// The terms of use, the setup list and the add sheet, ported from Sinko web/app.js (termsNeeded, showTerms, agreeTerms, routerPointsHere,
+// renderSetup, renderHelp, renderPicker, submitDevice), with the cases of Sinko's tests/box_smoke.py (the terms of use, "the setup list")
+// and tests/test_page_scheduler.py (the counter question, on the terms screen).
 import assert from 'node:assert/strict';
 
 import {
-  G, defaultState, deviceRequest, kidGroupIds, parseBoxInfo, pickerDevices, pickerEntries, routerAddress, routerPointsHere, setupList,
-  type BoxInfo, type ClientRow, type Device, type Group, type GroupsByName,
+  G, TERMS_VERSION, agreeTerms, defaultState, deviceRequest, editState, kidGroupIds, parseBoxInfo, pickerDevices, pickerEntries,
+  routerAddress, routerPointsHere, setupList, termsChoices, termsNeeded, type BoxInfo, type ClientRow, type Device, type Group, type GroupsByName,
 } from '../../src/core';
 
 const NOW = 1800000000;                                   // the box's clock (s)
@@ -19,7 +20,7 @@ const groups: GroupsByName = {};
 const services: { group: Group }[] = [{ group: groups['pb-svc-youtube'] }, { group: groups['pb-svc-tiktok'] }];
 const KID = kidGroupIds({ groups, services });
 
-describe('routerPointsHere (app.js line 1016)', () => {
+describe('routerPointsHere (app.js line 1078)', () => {
   const phone = dev(1, 'aa:bb:cc:00:00:01', '192.168.1.21', 30);                // the parent's own phone
   const m = (devices: Device[], myIp = '192.168.1.21') => ({ devices, myIp });
 
@@ -51,48 +52,91 @@ describe('routerPointsHere (app.js line 1016)', () => {
   });
 });
 
-describe('the setup list (app.js renderSetup, line 1027)', () => {
+describe('the terms of use (app.js lines 602-642)', () => {
+  test('needed until the parent agrees to this version (termsNeeded): a box that never answered, or an older version of the terms', () => {
+    const state = defaultState();
+    assert.equal(TERMS_VERSION, 1);
+    assert.equal(termsNeeded(state), true, 'terms.agreed 0');
+    state.terms = { agreed: TERMS_VERSION };
+    assert.equal(termsNeeded(state), false);
+    state.terms = { agreed: TERMS_VERSION + 1 };
+    assert.equal(termsNeeded(state), false, 'a newer version agreed on the box (a newer page) is not asked again');
+  });
+
+  test('the first time both choices start switched on, and nothing is decided before the parent agrees (box_smoke.py)', () => {
+    const state = defaultState();
+    assert.deepEqual(termsChoices(state, info(true)), { counter: true, learn: true, count: true });
+    assert.deepEqual([state.telemetry, state.learn], [{ on: null }, { on: false }]);
+  });
+
+  test('the counter starts off where the parent already said no to it; on where they said yes', () => {
+    const state = defaultState();
+    state.telemetry = { on: false };
+    assert.deepEqual(termsChoices(state, info(true)), { counter: true, learn: true, count: false });
+    state.telemetry = { on: true };
+    assert.equal(termsChoices(state, info(true)).count, true);
+  });
+
+  test('a box with no counter address, or no box.json: the terms offer learning only (box_smoke.py)', () => {
+    for (const bi of [info(false), null]) assert.deepEqual(termsChoices(defaultState(), bi), { counter: false, learn: true, count: false });
+  });
+
+  test('after the first time (a new version of the terms): the choices start as the parent left them', () => {
+    const state = defaultState();
+    state.terms = { agreed: 1 }; state.learn = { on: false }; state.telemetry = { on: true };
+    assert.deepEqual(termsChoices(state, info(true)), { counter: true, learn: false, count: true });
+    state.telemetry = { on: null };
+    assert.equal(termsChoices(state, info(true)).count, false, 'an unanswered counter starts off after the first time');
+  });
+
+  test('agreeing writes the terms and both choices in one write (box_smoke.py, test_page_scheduler.py)', () => {
+    const stored = JSON.stringify(defaultState());
+    const both = editState(stored, agreeTerms({ counter: true, learn: true, count: true })).state;
+    assert.deepEqual([both.terms, both.learn, both.telemetry], [{ agreed: 1 }, { on: true }, { on: true }]);
+    const no = editState(stored, agreeTerms({ counter: true, learn: false, count: false })).state;
+    assert.deepEqual([no.terms, no.learn, no.telemetry], [{ agreed: 1 }, { on: false }, { on: false }], 'then no: the counter forgets the box');
+  });
+
+  test('agreeing on a box with no counter address leaves the counter undecided (box_smoke.py)', () => {
+    const st = editState(JSON.stringify(defaultState()), agreeTerms({ counter: false, learn: true, count: false })).state;
+    assert.deepEqual([st.terms, st.learn, st.telemetry], [{ agreed: 1 }, { on: true }, { on: null }]);
+  });
+});
+
+describe('the setup list (app.js renderSetup, line 1089)', () => {
   const quiet = [dev(1, 'aa:bb:cc:00:00:01', '192.168.1.21', 30)];
   const base = { devices: quiet, myIp: '192.168.1.21', kids: [] as unknown[], state: defaultState() };
 
-  test('four steps with a counter address, the password done (box_smoke.py)', () => {
-    const l = setupList(base, info(true), NOW, '192.168.1.50');
-    assert.deepEqual(l.items, [{ id: 'pw', done: true }, { id: 'router', done: false }, { id: 'child', done: false }, { id: 'counter', done: false }]);
+  test('three steps, the password done; the counter is not asked here: the terms of use asked it (box_smoke.py)', () => {
+    const l = setupList(base, NOW, '192.168.1.50');
+    assert.deepEqual(l.items, [{ id: 'pw', done: true }, { id: 'router', done: false }, { id: 'child', done: false }]);
     assert.deepEqual([l.doneCount, l.all, l.save, l.hide], [1, false, false, false]);
   });
 
-  test('three steps when box.json says no counter address is set, or on an older box with no box.json', () => {
-    for (const bi of [info(false), null]) {
-      const l = setupList(base, bi, NOW, '192.168.1.50');
-      assert.deepEqual(l.items.map((i) => i.id), ['pw', 'router', 'child']);
-      assert.equal(l.doneCount, 1);
-    }
-  });
-
-  test('the counter is done once answered, yes or not now (telemetry.on is not null)', () => {
-    for (const on of [true, false]) {
-      const state = defaultState(); state.telemetry = { on };
-      assert.equal(setupList({ ...base, state }, info(true), NOW, '').items[3].done, true, String(on));
-    }
-  });
-
   test('everything done: the page writes setup.done and hides the list; once written it stays hidden', () => {
-    const state = defaultState(); state.telemetry = { on: false };
+    const state = defaultState();
     const all = { devices: [...quiet, dev(9, 'aa:bb:cc:00:00:05', '192.168.1.33', 20, 'TV')], myIp: '192.168.1.21', kids: [{}], state };
-    const l = setupList(all, info(true), NOW, '192.168.1.50');
-    assert.deepEqual([l.doneCount, l.all, l.save, l.hide], [4, true, true, true]);
+    const l = setupList(all, NOW, '192.168.1.50');
+    assert.deepEqual([l.doneCount, l.all, l.save, l.hide], [3, true, true, true]);
     state.setup = { done: true };
-    assert.deepEqual([setupList(all, info(true), NOW, '').save, setupList(all, info(true), NOW, '').hide], [false, true]);
+    assert.deepEqual([setupList(all, NOW, '').save, setupList(all, NOW, '').hide], [false, true]);
+  });
+
+  test('the counter left unanswered does not hold the list open (a box with no counter address, or one where nobody agreed yet)', () => {
+    const state = defaultState();
+    const all = { devices: [...quiet, dev(9, 'aa:bb:cc:00:00:05', '192.168.1.33', 20, 'TV')], myIp: '192.168.1.21', kids: [{}], state };
+    assert.equal(state.telemetry.on, null);
+    assert.equal(setupList(all, NOW, '192.168.1.50').all, true);
   });
 
   test('dismissed (setup.done) with steps left: hidden, and nothing to write', () => {
     const state = defaultState(); state.setup = { done: true };
-    const l = setupList({ ...base, state }, info(true), NOW, '');
+    const l = setupList({ ...base, state }, NOW, '');
     assert.deepEqual([l.all, l.save, l.hide], [false, false, true]);
   });
 });
 
-test('the router\'s number (app.js renderHelp, line 485): box.json\'s address, else the address the app reached it at, never a name', () => {
+test('the router\'s number (app.js renderHelp, line 505): box.json\'s address, else the address the app reached it at, never a name', () => {
   assert.equal(routerAddress(info(true), '127.0.0.1'), '192.168.1.50');
   assert.equal(routerAddress(null, '192.168.1.60'), '192.168.1.60');
   assert.equal(routerAddress(parseBoxInfo({ v: 1, ip: 'sinko.local' }), '192.168.1.60'), '192.168.1.60', 'box.json\'s ip is only an IPv4');
@@ -101,7 +145,7 @@ test('the router\'s number (app.js renderHelp, line 485): box.json\'s address, e
   assert.equal(routerAddress(null, ''), '');
 });
 
-describe('the picker (app.js renderPicker, line 919)', () => {
+describe('the picker (app.js renderPicker, line 981)', () => {
   const kidRow: ClientRow = { id: 1, client: 'AA:BB:CC:00:00:01', comment: 'Sara', groups: KID };
   const ipKid: ClientRow = { id: 2, client: '192.168.1.40', comment: '', groups: KID };
   const notKid: ClientRow = { id: 3, client: 'aa:bb:cc:00:00:03', comment: 'mine', groups: [0] };
@@ -138,7 +182,7 @@ describe('the picker (app.js renderPicker, line 919)', () => {
   });
 });
 
-describe('the request of app.js submitDevice (line 969)', () => {
+describe('the request of app.js submitDevice (line 1031)', () => {
   const model = (clients: ClientRow[]) => ({ clients, groups, services });
 
   test('a new row: POST with every group a child\'s device needs, and the name', () => {

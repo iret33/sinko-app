@@ -1,5 +1,5 @@
-// The Devices tab: the page's children's devices (Sinko web/index.html #devices; app.js renderDevices line 1224, togglePause line 871,
-// removeKid line 878). Each device: its name, Paused, "This device", its address, when it was last online on the box's clock, and the
+// The Devices tab: the page's children's devices (Sinko web/index.html #devices; app.js renderDevices line 1273, togglePause line 933,
+// removeKid line 940). Each device: its name, Paused, "This device", its address, when it was last online on the box's clock, and the
 // warning when another of Pi-hole's client rows overrides it (shadowRowsFor). Pause and Resume; Remove after the parent confirms it; Add
 // device opens the add sheet.
 import { router } from 'expo-router';

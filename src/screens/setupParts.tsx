@@ -1,5 +1,5 @@
 // What the setup screens and Home share: the session's messages (the page's toast), the box's address with a Copy button, the live router
-// check, and the setup list (the page's #setup card, drawn by renderSetup, Sinko web/app.js line 1027).
+// check, and the setup list (the page's #setup card, drawn by renderSetup, Sinko web/app.js line 1089).
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
@@ -83,9 +83,8 @@ export function RouterLive({ setup, done }: { setup: Setup; done: boolean }) {
   );
 }
 
-function SetupRow({ item, setup, busy }: { item: SetupItem; setup: Setup; busy: boolean }) {
-  const title = item.id === 'pw' ? t('setupPw') : item.id === 'router' ? t('setupRouter') : item.id === 'child' ? t('setupChild')
-    : item.done ? t('setupCounterDone') : t('setupCounterQ');
+function SetupRow({ item, setup }: { item: SetupItem; setup: Setup }) {
+  const title = item.id === 'pw' ? t('setupPw') : item.id === 'router' ? t('setupRouter') : t('setupChild');
   return (
     <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }} testID={'setup-' + item.id}>
       <Tick done={item.done} />
@@ -107,19 +106,6 @@ function SetupRow({ item, setup, busy }: { item: SetupItem; setup: Setup; busy: 
             <Button kind="plain" label={t('addDevice')} onPress={() => router.push('/add-device')} testID="setup-add-device" />
           </>
         ) : null}
-        {!item.done && item.id === 'counter' ? (
-          <>
-            <Text variant="small">{t('setupCounterText')}</Text>
-            <View style={{ flexDirection: 'row', gap: space.sm }}>
-              <View style={{ flex: 1 }}>
-                <Button label={t('setupYes')} disabled={busy} onPress={() => { void setup.answerCounter(true); }} testID="counter-yes" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Button kind="plain" label={t('setupNotNow')} disabled={busy} onPress={() => { void setup.answerCounter(false); }} testID="counter-no" />
-              </View>
-            </View>
-          </>
-        ) : null}
       </View>
     </View>
   );
@@ -132,7 +118,7 @@ export function SetupChecklist({ setup, list, busy, title, onHide }:
     <Card title={title}>
       <Text variant="small" testID="setup-progress">{t('setupProgress', { n: list.doneCount, t: list.items.length })}</Text>
       <View style={{ gap: space.lg, paddingVertical: space.sm }}>
-        {list.items.map((i) => <SetupRow key={i.id} item={i} setup={setup} busy={busy} />)}
+        {list.items.map((i) => <SetupRow key={i.id} item={i} setup={setup} />)}
       </View>
       <Button kind="link" label={t('setupHide')} disabled={busy} onPress={() => { void setup.hide(); if (onHide) onHide(); }}
         testID="setup-hide" />

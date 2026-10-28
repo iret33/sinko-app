@@ -14,6 +14,9 @@ The first version, for iPhone, iPad and Android, in English and Arabic.
   number when the router gives it a new address.
 - Chooses the parent password of a new box, or signs in, with two-factor codes; Keep me signed in keeps the password in the phone's secure
   storage, on this phone only.
+- The terms of use of Sinko 3.2.1, before the tabs, until the parent agrees on that box: the same four points as the box's page, its
+  links to the full terms and the privacy statement, and the two choices that start switched on (learning new addresses of blocked apps,
+  and the anonymous counter where the box has one). One write stores the answer. A box older than 3.2.1 never asks.
 - Talks only to private home-network addresses (10/8, 172.16/12, 192.168/16), whatever a name resolves to.
 - **Try without a box**: the whole app against a pretend box in the app's own memory, with the development box's family, apps and
   traffic and its scheduler, a "Demo" banner on every screen and no network at all (it works in airplane mode). For store reviewers, and for
@@ -22,7 +25,8 @@ The first version, for iPhone, iPad and Android, in English and Arabic.
 ### Setting up
 
 - The guided setup, then the page's setup list on Home until it is done: the router (with a live check that a device uses the box), Sinko on
-  one device by hand (with Check this device), the first child's device, and the counter question.
+  one device by hand (with Check this device) and the first child's device. (The counter question moved to the terms of use, as on Sinko
+  3.2.1's page.)
 
 ### Every day
 
@@ -37,6 +41,13 @@ The first version, for iPhone, iPad and Android, in English and Arabic.
 - Widgets for the Home Screen and the Lock Screen, with Turn internet off or on and Undo; never a child's or a device's name.
 - Alerts, each off until switched on: the box stops answering, needs attention, has a new version, or a new device joins the Wi‑Fi. Local
   notifications only, looked for in the background only while on the box's Wi‑Fi.
+
+### Keeping up with Sinko 3.2.1
+
+- The shared state's new `terms` field is read and written back like every other (until now any change from the app dropped it, and the
+  box's page asked for the terms again). A restore keeps the box's own answer. My box's About links to the terms of use.
+- The page's words, the contract's test cases and the line numbers in the port's comments are Sinko 3.2.1's. The development box answers
+  the terms at the start, unless `--no-terms`.
 
 ### Arabic, right to left, and accessibility
 

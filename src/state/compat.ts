@@ -24,7 +24,10 @@ export function atLeast(info: BoxInfo | null | undefined, version: string): bool
   return !!info && !!parseSemver(info.version) && !isNewer(version, info.version);
 }
 
-/** The features that depend on the box's version. Learning (learn.on and the learned rules) came with Sinko 3.1.0. */
-export function boxFeatures(info: BoxInfo | null | undefined): { learning: boolean } {
-  return { learning: atLeast(info, '3.1.0') };
+/**
+ * The features that depend on the box's version. Learning (learn.on and the learned rules) came with Sinko 3.1.0, the terms of use
+ * (terms.agreed) with 3.2.1: an older box drops terms.agreed on its next write, so it would ask again and again, and its own page never asks.
+ */
+export function boxFeatures(info: BoxInfo | null | undefined): { learning: boolean; terms: boolean } {
+  return { learning: atLeast(info, '3.1.0'), terms: atLeast(info, '3.2.1') };
 }

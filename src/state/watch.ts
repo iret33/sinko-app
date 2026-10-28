@@ -1,5 +1,5 @@
 // What the main page works out each time it draws a fresh model, besides drawing it: whether the scheduler on the box is silent (Sinko
-// web/app.js render, line 1092: schedulerSilent), and the withdrawal of a request nobody picked up (renderUpdateBanner, line 1005:
+// web/app.js render, line 1141: schedulerSilent), and the withdrawal of a request nobody picked up (renderUpdateBanner, line 1067:
 // PBBox.sweep). Here it happens after every load, whichever screen is open, once per box: My box uses the same watcher.
 import type { Client } from '../api/client';
 import { SchedulerWatch, StuckRequests, withdrawPower, withdrawUpdate, type SinkoState } from '../core';
@@ -13,7 +13,7 @@ export interface BoxWatch {
   stuck: StuckRequests;
   /** Starts watching the session's loads; returns stop(). */
   start(): () => void;
-  /** Withdraws what nobody picked up, from a state read by someone else (My box reads it every few seconds: PBBox.sweep from both, line 1612). */
+  /** Withdraws what nobody picked up, from a state read by someone else (My box reads it every few seconds: PBBox.sweep from both, line 1622). */
   sweep(st: SinkoState): void;
   /** Called when an update request nobody picked up was withdrawn (My box then says so on its card). Returns unsubscribe. */
   onUpdateWithdrawn(fn: () => void): () => void;
@@ -27,7 +27,7 @@ export function createWatch(deps: { session: BoxSession; client: Client; now?: (
   const stuck = new StuckRequests();
   const withdrawnListeners = new Set<() => void>();
 
-  /** pb-box.js sweepStuckRequest (line 1230) and sweepStuckPower (line 1275), with their writes. */
+  /** pb-box.js sweepStuckRequest (line 1236) and sweepStuckPower (line 1281), with their writes. */
   function sweep(st: SinkoState): void {
     const up = stuck.stuckUpdate(st, now());
     if (up) {

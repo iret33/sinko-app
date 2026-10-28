@@ -1,13 +1,13 @@
 // Adding a child's device: the devices the add sheet offers, and the one request that makes an address a child's device.
 //
-// Port of Sinko web/app.js renderPicker (line 919, its list and what each button shows, without the DOM) and submitDevice (line 969, the
+// Port of Sinko web/app.js renderPicker (line 981, its list and what each button shows, without the DOM) and submitDevice (line 1031, the
 // request it sends, without the page's dialog and toasts). The page reads its global M and serverNowSec(); here they are arguments.
 import { deviceAddr, deviceLabel } from './addresses';
 import { G, kidGroupIds, type GroupsByName } from './groups';
 import type { ClientRow, Device, Group } from './types';
 
 /**
- * The list of app.js renderPicker (line 919): network-table devices that are not a child's device yet (neither by the address they would be
+ * The list of app.js renderPicker (line 981): network-table devices that are not a child's device yet (neither by the address they would be
  * added by nor by any of their addresses), that asked the box within 30 days on its clock, newest first, at most 25. An entry with no
  * address to add it by (IPv6 only, see deviceAddr) is left out.
  */
@@ -41,7 +41,7 @@ export interface PickerEntry {
   lastQuery: number;
 }
 
-/** app.js renderPicker (line 919): each device of pickerDevices with what its button shows. */
+/** app.js renderPicker (line 981): each device of pickerDevices with what its button shows. */
 export function pickerEntries(model: { clients: ClientRow[]; groups: GroupsByName; devices: Device[]; myIp: string }, nowSec: number): PickerEntry[] {
   return pickerDevices(model, nowSec).map((d) => {
     const addr = deviceAddr(d);
@@ -58,7 +58,7 @@ export type DeviceRequest =
   | { method: 'POST'; path: '/api/clients'; body: { client: string; comment: string; groups: number[] } };
 
 /**
- * The request of app.js submitDevice (line 969). A client row for this address already exists (any letters' case): it keeps its groups and
+ * The request of app.js submitDevice (line 1031). A client row for this address already exists (any letters' case): it keeps its groups and
  * gets every group a child's device needs (kidGroupIds), and its comment becomes the name, or stays when no name was given. Otherwise a new
  * row with those groups and the name. `name` is the name field as typed (the page trims it).
  */

@@ -1,4 +1,4 @@
-// The page's #login (Sinko web/index.html) and login() (web/app.js line 582). The code field shows only when the box asks for one
+// The page's #login (Sinko web/index.html) and login() (web/app.js line 644). The code field shows only when the box asks for one
 // (session.totp) or the answer is about a code; "Keep me signed in" cannot be on then, because the app cannot type the code itself.
 import { useState } from 'react';
 import { Platform, View } from 'react-native';

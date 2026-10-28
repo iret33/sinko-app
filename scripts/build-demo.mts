@@ -89,11 +89,12 @@ try {
   const day = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
   await call('PUT', '/api/domains/deny/regex/' + encodeURIComponent('(^|\\.)tiktok-minis\\.us$'),
     { type: 'deny', kind: 'regex', comment: 'pb-learned:tiktok ' + day, enabled: true, groups: [groups['pb-svc-tiktok'].id] });
-  // The shared state: bedtime on school nights (Sunday to Thursday), the setup list done, the counter answered, learning on.
+  // The shared state: bedtime on school nights (Sunday to Thursday), the setup list done, the terms of use agreed (Sinko 3.2.1), the
+  // counter answered, learning on.
   const st = JSON.parse(String(groups['pb-state'].comment || '{}')) as Dict;
   Object.assign(st, {
     schedule: { enabled: true, start: '21:00', end: '06:00', days: [0, 1, 2, 3, 4] },
-    setup: { done: true }, telemetry: { on: false }, learn: { on: true },
+    setup: { done: true }, terms: { agreed: 1 }, telemetry: { on: false }, learn: { on: true },
     update: { ...(st.update as Dict || {}), checked: Math.floor(Date.now() / 1000) - 5 * 3600 },
   });
   await call('PUT', '/api/groups/pb-state', { name: 'pb-state', comment: JSON.stringify(st), enabled: false });

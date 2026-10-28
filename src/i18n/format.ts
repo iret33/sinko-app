@@ -1,4 +1,4 @@
-// Times, numbers and addresses in words: the page's fmtAgo (Sinko web/app.js line 399), the live picture's numbers (pb-picture.js fmt,
+// Times, numbers and addresses in words: the page's fmtAgo (Sinko web/app.js line 419), the live picture's numbers (pb-picture.js fmt,
 // fmtTile and the share, lines 61-65 and 375) and fmtAgoLong (line 700), and keeping an address left to right inside Arabic.
 import { boxWallTime, durationParts, zoneInfo, type BoxInfo, type DurationUnit } from '../core/box';
 import { formatCount } from '../core/controls';
@@ -6,7 +6,7 @@ import { fmtTile } from '../core/picture';
 import { list, locale, t } from './index';
 
 /**
- * app.js fmtAgo (line 399): "Last online 5 minutes ago", or "Not seen yet". `epoch` and `nowSec` are seconds on the BOX's clock (the page
+ * app.js fmtAgo (line 419): "Last online 5 minutes ago", or "Not seen yet". `epoch` and `nowSec` are seconds on the BOX's clock (the page
  * reads serverNowSec()). Without Intl.RelativeTimeFormat (an engine that lacks it) the date and time are written out, as the page does.
  */
 export function fmtAgo(epoch: number | null | undefined, nowSec: number): string {
@@ -31,7 +31,7 @@ export function relTime(epoch: number, nowSec: number): string {
 }
 
 /**
- * pb-box.js agoText (line 851): "just now", "5 minutes ago", "3 hours ago", "2 days ago", from a number of seconds; always in numbers, never
+ * pb-box.js agoText (line 857): "just now", "5 minutes ago", "3 hours ago", "2 days ago", from a number of seconds; always in numbers, never
  * "yesterday".
  */
 export function agoText(sec: number): string {
@@ -44,11 +44,11 @@ export function agoText(sec: number): string {
   try { return latinDigits(new Intl.RelativeTimeFormat(locale(), { numeric: 'always' }).format(-n, unit)); } catch { return n + ' ' + unit.charAt(0); }
 }
 
-/** pb-box.js unitText (line 861): "3 days", "1 hour". */
+/** pb-box.js unitText (line 867): "3 days", "1 hour". */
 function unitText(n: number, unit: DurationUnit): string {
   try { return latinDigits(new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: 'long' }).format(n)); } catch { return n + ' ' + unit; }
 }
-/** pb-box.js durationText (line 865): "3 days, 4 hours", the two biggest units. */
+/** pb-box.js durationText (line 871): "3 days, 4 hours", the two biggest units. */
 export function durationText(sec: number): string {
   const parts = durationParts(sec).map((p) => unitText(p[0], p[1]));
   try { return new Intl.ListFormat(locale(), { style: 'narrow', type: 'unit' }).format(parts); } catch { return parts.join(' '); }
@@ -91,19 +91,19 @@ export function latinDigits(s: string): string {
     .replace(/\u066B/g, '.').replace(/\u066C/g, ',');
 }
 
-/** app.js fmtTime (line 391): a time of day, from seconds since 1970 (the page passes a Date). */
+/** app.js fmtTime (line 411): a time of day, from seconds since 1970 (the page passes a Date). */
 export function fmtTime(epochSec: number): string {
   return latinDigits(new Date(epochSec * 1000).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }));
 }
 
-/** app.js fmtHHMM (line 392): "21:00" as a time of day in the reader's way of writing it. */
+/** app.js fmtHHMM (line 412): "21:00" as a time of day in the reader's way of writing it. */
 export function fmtHHMM(hhmm: string): string {
   const d = new Date();
   d.setHours(+hhmm.slice(0, 2), +hhmm.slice(3), 0, 0);
   return latinDigits(d.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }));
 }
 
-/** app.js listText (line 1216): "A, B and C" in the current language. */
+/** app.js listText (line 1265): "A, B and C" in the current language. */
 export function listText(items: string[]): string {
   try { return new Intl.ListFormat(locale(), { style: 'long', type: 'conjunction' }).format(items); } catch { return items.join(', '); }
 }

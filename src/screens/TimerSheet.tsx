@@ -1,4 +1,4 @@
-// The timer sheet (Sinko web/index.html #timerDialog; app.js openTimer line 830, onChipClick line 1328, startTimer line 841): Free time or
+// The timer sheet (Sinko web/index.html #timerDialog; app.js openTimer line 892, onChipClick line 1375, startTimer line 903): Free time or
 // Offline break for 30 minutes, 1, 2 or 3 hours, or for any whole number of minutes from 5 to 720 typed in, which − and + step by 5 as the
 // page's field does. Start closes the sheet and starts the timer on the box; its progress shows on the mode's button on Home.
 import { router, useLocalSearchParams } from 'expo-router';

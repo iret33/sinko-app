@@ -1,4 +1,4 @@
-// Bedtime (Sinko web/index.html's bedtime section; app.js renderBedtime line 1251, saveBedtime line 986): switched on or off, the time the
+// Bedtime (Sinko web/index.html's bedtime section; app.js renderBedtime line 1300, saveBedtime line 1048): switched on or off, the time the
 // internet goes off and the time it comes back, the nights (0 = Sunday, named by Intl in the current language), and Save. The times are the
 // box's own: the box switches on its wall clock (bin/sinko in_schedule), so when its time zone is not the phone's, the screen says so.
 //

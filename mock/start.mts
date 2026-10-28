@@ -1,10 +1,11 @@
-// npm run mock [-- --open] [-- --live] [-- --port 8080] [-- --host 0.0.0.0] [-- --update 3.2.0] [-- --old-box]
+// npm run mock [-- --open] [-- --live] [-- --port 8080] [-- --host 0.0.0.0] [-- --update 3.2.0] [-- --old-box] [-- --no-terms]
 //
 // Starts Sinko's own mock Pi-hole (../sinko/tests/mock_pihole.py, unchanged) with --setup --web, and the proxy of mock/proxy.mts in front
 // of it. The app talks to the proxy: http://127.0.0.1:8080 from the iOS Simulator, http://10.0.2.2:8080 from the Android emulator.
 //   --open      no password set, like a fresh box (the claim screen); otherwise the password is "test"
 //   --live      the mock's demo traffic: a day of history and new queries every second
 //   --old-box   no /pb/box.json, like a box from before Sinko 3.0
+//   --no-terms  the terms of use not answered yet (Sinko 3.2.1), like a box just updated to it; otherwise they are answered
 //   --update V  a newer version V is on offer (the dev menu can change it)
 //   --host H    where the proxy listens (127.0.0.1; 0.0.0.0 lets a real phone on the Wi-Fi in)
 import { spawn } from 'node:child_process';
@@ -58,7 +59,7 @@ await new Promise<void>((resolveReady, reject) => {
 }).catch((e: Error) => { console.error(e.message); mock.kill(); process.exit(1); });
 
 // A port that is taken (another mock box) must not leave the mock Pi-hole running on its own.
-const proxy = await startProxy({ upstreamPort: mockPort, port, host, open, latest })
+const proxy = await startProxy({ upstreamPort: mockPort, port, host, open, latest, noTerms: flag('--no-terms') })
   .catch((e: Error) => { console.error(e.message); mock.kill(); process.exit(1); });
 const shown = host === '0.0.0.0' ? '127.0.0.1' : host;
 console.log(`Sinko mock box on http://${shown}:${proxy.port}  (${open ? 'no password set' : 'password: test'})`);

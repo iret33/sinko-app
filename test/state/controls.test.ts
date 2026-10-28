@@ -38,13 +38,13 @@ function writes(): string[] {
   return sent.filter((r) => r.method !== 'GET').map((r) => r.method + ' ' + r.path + (r.body === undefined ? '' : ' ' + JSON.stringify(r.body)));
 }
 function mark() { sent.length = 0; }
-/** The PUT app.js putGroup sends (line 465). */
+/** The PUT app.js putGroup sends (line 485). */
 function putGroup(m: Model, name: string, enabled: boolean): string {
   const g = m.groups[name];
   return 'PUT /api/groups/' + encodeURIComponent(name) + ' ' + JSON.stringify({ name, comment: g.comment || '', enabled });
 }
 const FLUSH = 'POST /api/action/restartdns';
-/** The PUT of the shared state (app.js writeState, line 775), whatever it holds. */
+/** The PUT of the shared state (app.js writeState, line 837), whatever it holds. */
 const isStateWrite = (w: string) => w.startsWith('PUT /api/groups/pb-state ');
 const storedState = (w: string) => JSON.parse(JSON.parse(w.slice('PUT /api/groups/pb-state '.length)).comment);
 const load = async () => (await session.load())!;

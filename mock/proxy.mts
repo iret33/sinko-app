@@ -7,6 +7,7 @@
 //                 when it is wrong and "Reused 2FA token" when it was accepted once already, as FTL answers (src/api/auth.c).
 //   sign-in 429s  "API seats exceeded" (every session taken) and "Rate-limiting login attempts" (too many wrong tries), each a switch.
 //   box.json      api, boxId and hostname (Sinko 3.2) can be set or taken away, and the Sinko groups hidden (setup not finished).
+//   terms of use  answered at the start, as Sinko's own tests leave them (mock_pihole.py agree_terms), unless --no-terms; either way.
 //   devices       a device's lastQuery can be moved forward (and devices added), so the router and device checks can pass.
 //   queries       a device can ask the box something: the query is in /api/queries at once, and its lastQuery moves only when asked.
 //   privacy       FTL's privacy levels (1 hides domains, 2 clients too, 3 every query) and Pi-hole's blocking switched off, as FTL answers them.
@@ -42,6 +43,8 @@ export interface ProxyOptions {
   open?: boolean;
   /** --update X.Y.Z: a newer version is on offer. */
   latest?: string | null;
+  /** --no-terms: the terms of use not answered yet (Sinko 3.2.1), as on a box that has just been updated to it. */
+  noTerms?: boolean;
 }
 
 export interface Settings {
@@ -126,6 +129,15 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
   }
   const scheduler = new Scheduler(admin, box, config);
   if (!options.open) await admin.login();
+  /** What "I agree, continue" on the terms screen leaves behind (mock_pihole.py agree_terms), or the terms not answered (0). */
+  async function agreeTerms(version: number): Promise<void> {
+    const j = (await admin.call('GET', '/api/groups/pb-state')) as { groups?: { comment: string | null }[] };
+    const st = JSON.parse((j.groups && j.groups[0] && j.groups[0].comment) || '{}') as Dict;
+    st.terms = { agreed: version };
+    await admin.call('PUT', '/api/groups/pb-state', { name: 'pb-state', comment: JSON.stringify(st), enabled: false });
+  }
+  // A box with a password has been signed in to before: its terms were answered then. A fresh box (--open) answers them after the claim.
+  if (!options.open && !options.noTerms) await agreeTerms(1);
   if (options.latest) {
     // Like the mock's --update: the box has already checked and found the newer version.
     const latest = config.latest, notes = config.notes, checked = Math.floor(box.now()) - 3 * 3600;
@@ -259,6 +271,10 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
         if (b.reset === true) settings.boxInfo = {};
         for (const [k, v] of Object.entries(b)) if (k !== 'reset') settings.boxInfo[k] = v;
         return send(200, { ok: true, boxInfo: settings.boxInfo });
+      case '/__dev__/terms':
+        // { agreed: 1 } as after "I agree, continue"; { agreed: 0 } the terms not answered yet (the app asks at its next sign-in).
+        await agreeTerms(Math.max(0, Math.floor(Number(b.agreed) || 0)));
+        return send(200, { ok: true });
       case '/__dev__/installed':
         settings.installed = b.done !== false;
         return send(200, { ok: true, installed: settings.installed });

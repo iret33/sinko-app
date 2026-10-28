@@ -18,7 +18,7 @@ export const SUMMARY_MS = 15000, QUERIES_MS = 3500;
 /** Lines kept in "What just happened": the page keeps 5, a phone screen has room for more. */
 export const RECENT_KEEP = 20;
 
-/** app.js svcName (line 410). */
+/** app.js svcName (line 430). */
 function svcName(s: CatalogService): string { return getLang() === 'ar' ? s.ar : s.name; }
 
 export interface Live {

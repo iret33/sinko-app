@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { ApiError } from '../../src/api/client';
 import { G, kidGroupIds, requestTime } from '../../src/core';
 import { createBoxesStore, createConnection, createSessions, type BoxSession, type Connection, type KeyValueStorage, type SecretStorage } from '../../src/state';
-import { eventually, startMockBox, type MockBox } from '../mockBox';
+import { eventually, newerVersions, startMockBox, type MockBox } from '../mockBox';
 
 const memory = (): KeyValueStorage => {
   const m = new Map<string, string>();
@@ -20,6 +20,7 @@ let box: MockBox;
 let conn: Connection;
 let session: BoxSession;
 const sent: string[] = [];
+let signInRequests: string[] = [];
 const spy = (async (input: RequestInfo, init?: RequestInit) => {
   sent.push((init && init.method ? init.method : 'GET') + ' ' + String(input).replace(/^http:\/\/[^/]+/, ''));
   return fetch(input, init);
@@ -32,17 +33,20 @@ beforeAll(async () => {
   await box.dev('/scheduler', { tickSeconds: 600, pickupSeconds: 0.2 });     // passes only when a test asks for one
   conn = createConnection({ boxes: createBoxesStore(memory()), sessions: createSessions(secrets()), fetch: spy });
   await conn.addBox(box.url);
+  sent.length = 0;
   assert.deepEqual(await conn.signIn('test'), { ok: true });
+  signInRequests = sent.slice();
   session = conn.current.get().session!;
 });
 afterAll(async () => { await box.stop(); });
 
-test('load(): the same eight requests in parallel, and the model app.js builds', async () => {
+test('load(): the same eight requests in parallel, and the model app.js builds (signing in loads it first, as app.js start does)', async () => {
+  assert.deepEqual(signInRequests.filter((r) => r !== 'POST /api/auth').sort(), ['GET /api/clients', 'GET /api/domains', 'GET /api/groups',
+    'GET /api/info/client', 'GET /api/network/devices?max_devices=200&max_addresses=50', 'GET /pb/box.json', 'GET /pb/domains.json',
+    'GET /pb/services.json']);
   sent.length = 0;
   const m = await session.load();
   assert.ok(m);
-  assert.deepEqual(sent.slice().sort(), ['GET /api/clients', 'GET /api/domains', 'GET /api/groups', 'GET /api/info/client',
-    'GET /api/network/devices?max_devices=200&max_addresses=50', 'GET /pb/box.json', 'GET /pb/domains.json', 'GET /pb/services.json']);
   for (const n of Object.values(G)) assert.ok(m.groups[n], n);
   const v = session.view.get();
   assert.equal(m.services.length, v.catalog!.services.length, 'every app of services.json has its group');
@@ -57,8 +61,6 @@ test('load(): the same eight requests in parallel, and the model app.js builds',
   assert.ok(v.domainMap && Object.keys(v.domainMap).length > 50, 'the domain map for the live picture');
   assert.equal(v.banner, '');
   assert.ok(v.loadedAt > 0);
-  sent.length = 0;
-  await session.load();
   assert.equal(sent.length, 6, 'services.json and domains.json are read once');
 });
 
@@ -154,20 +156,21 @@ test('the box switches bedtime on and off like Controller.tick, on its own wall 
 });
 
 test('Update now and Check again: the box takes the marker, runs, and reports the outcome picked in the dev menu', async () => {
-  await box.dev('/scheduler', { latest: '3.2.0', update: { outcome: 'ok', runSeconds: 0.5, outageSeconds: 0 }, check: { offline: false, seconds: 0.2 } });
+  const v = await newerVersions(box);
+  await box.dev('/scheduler', { latest: v.next, update: { outcome: 'ok', runSeconds: 0.5, outageSeconds: 0 }, check: { offline: false, seconds: 0.2 } });
   await session.writeState((st) => { st.update.checkRequest = requestTime(nowSec()); });
-  await eventually(async () => (await session.load())!.state.update.latest === '3.2.0', 10000, 'the check');
+  await eventually(async () => (await session.load())!.state.update.latest === v.next, 10000, 'the check');
   const s0 = session.model()!.state.update;
   assert.equal(s0.checkRequest, null, 'the marker is cleared');
-  assert.equal(s0.notes, 'https://github.com/iret33/sinko/releases/tag/v3.2.0');
+  assert.equal(s0.notes, 'https://github.com/iret33/sinko/releases/tag/v' + v.next);
   await session.writeState((st) => { st.update.request = requestTime(nowSec()); });
   await eventually(async () => (await session.load())!.state.update.status === 'ok', 10000, 'the update');
   const s = session.model()!.state.update;
-  assert.deepEqual([s.request, s.from, s.to, s.latest], [null, '3.1.0', '3.2.0', null]);
+  assert.deepEqual([s.request, s.from, s.to, s.latest], [null, v.installed, v.next, null]);
   const version = await conn.current.get().client!.call<{ text: string }>('GET', '/pb/version.txt', { text: true, noSid: true });
-  assert.equal(version.text.trim(), '3.2.0', 'the box runs the new version');
-  await box.dev('/scheduler', { latest: '3.3.0', update: { outcome: 'failed', rolledBack: false } });
-  await session.writeState((st) => { st.update.latest = '3.3.0'; st.update.request = requestTime(nowSec()); });
+  assert.equal(version.text.trim(), v.next, 'the box runs the new version');
+  await box.dev('/scheduler', { latest: v.later, update: { outcome: 'failed', rolledBack: false } });
+  await session.writeState((st) => { st.update.latest = v.later; st.update.request = requestTime(nowSec()); });
   await eventually(async () => (await session.load())!.state.update.status === 'failed', 10000, 'the failed update');
   assert.equal(session.model()!.state.update.rolledBack, false);
   await box.dev('/scheduler', { latest: null, update: { outcome: 'ok' } });

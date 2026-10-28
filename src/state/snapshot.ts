@@ -69,7 +69,7 @@ export interface SnapshotInput {
   wallOffsetMin: number | null;
 }
 
-/** The status, its line and its button, the way the hero has them (app.js renderHero and heroAction, line 1137 and 822). */
+/** The status, its line and its button, the way the hero has them (app.js renderHero and heroAction, line 1186 and 822). */
 function describe(n: Now, schedule: Schedule, kids: number): { status: WidgetStatus; line: string; button: WidgetButton } {
   const tm = n.timer;
   if (tm) {
@@ -87,7 +87,7 @@ function describe(n: Now, schedule: Schedule, kids: number): { status: WidgetSta
 }
 
 /**
- * bin/sinko in_schedule (line 1266): the box's wall clock `wallSec` (seconds, read as UTC) is inside the bedtime window. Days are numbered
+ * bin/sinko in_schedule (line 1294): the box's wall clock `wallSec` (seconds, read as UTC) is inside the bedtime window. Days are numbered
  * Sunday 0, and a window that crosses midnight belongs to the day it starts on.
  */
 export function inSchedule(sched: Schedule, wallSec: number): boolean {
@@ -103,7 +103,7 @@ export function inSchedule(sched: Schedule, wallSec: number): boolean {
 
 /**
  * What the box will switch by itself in the next 24 hours, each with what the widget then says: bedtime starting and ending (at the minute
- * the window changes, on the box's wall clock) and the timer ending, played as bin/sinko Controller.tick (line 2676) plays them. Bedtime
+ * the window changes, on the box's wall clock) and the timer ending, played as bin/sinko Controller.tick (line 2704) plays them. Bedtime
  * that starts during Free time ends it; during an Offline break, the break goes on and the internet stays off after it; bedtime ending
  * during a timer leaves the timer running. When the timer ends, the rules from before it come back, with the internet off inside bedtime.
  */

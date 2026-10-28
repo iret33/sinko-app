@@ -1,5 +1,5 @@
-// HTTP to a Sinko box: Pi-hole v6's API (/api/...) and Sinko's own files (/pb/...). Modelled on Sinko web/app.js call() (line 428),
-// noteBoxClock (line 385) and serverNowSec (line 382).
+// HTTP to a Sinko box: Pi-hole v6's API (/api/...) and Sinko's own files (/pb/...). Modelled on Sinko web/app.js call() (line 448),
+// noteBoxClock (line 405) and serverNowSec (line 402).
 //
 // The page runs on the box and talks to the same origin; the app talks to whichever box is selected, so the base URL is given
 // (http://192.168.1.50), and every request first passes the host rule (src/api/hosts.ts): it goes to a private IPv4 address or nowhere.
@@ -15,7 +15,7 @@ import { createHostGuard, type HostGuard } from './hosts';
 
 export { ApiError } from './errors';
 
-/** app.js CLOCK_STEP_MS (line 354): the box's clock moving by more than this between two answers is a jump. */
+/** app.js CLOCK_STEP_MS (line 374): the box's clock moving by more than this between two answers is a jump. */
 export const CLOCK_STEP_MS = 30000;
 
 /**
@@ -31,7 +31,7 @@ export class BoxClock {
   constructor(phoneNow: () => number = Date.now) { this.phoneNow = phoneNow; }
 
   /**
-   * app.js noteBoxClock (line 385). The box can step by hours or days at once when it reaches a time server after a long time without
+   * app.js noteBoxClock (line 405). The box can step by hours or days at once when it reaches a time server after a long time without
    * internet; the scheduler then needs a pass (up to five minutes) to write box.json again, so for that long the file's age says nothing.
    */
   note(offsetMs: number): void {
@@ -40,16 +40,16 @@ export class BoxClock {
     this.known = true;
   }
 
-  /** The Date header of an answer (app.js call, line 438); ignored when it is missing or not a date. */
+  /** The Date header of an answer (app.js call, line 458); ignored when it is missing or not a date. */
   noteDate(header: string | null | undefined): void {
     const boxTime = Date.parse(header || '');
     if (!isNaN(boxTime)) this.note(boxTime - this.phoneNow());
   }
 
-  /** app.js serverNowSec (line 382): now on the box's clock, in seconds. */
+  /** app.js serverNowSec (line 402): now on the box's clock, in seconds. */
   nowSec(): number { return (this.phoneNow() + this.offsetMs) / 1000; }
 
-  /** The box's clock jumped a moment ago (app.js schedulerSilent, line 493: Date.now() < clockStepHoldUntil). */
+  /** The box's clock jumped a moment ago (app.js schedulerSilent, line 513: Date.now() < clockStepHoldUntil). */
   stepping(): boolean { return this.phoneNow() < this.stepHoldUntil; }
 }
 

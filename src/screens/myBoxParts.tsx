@@ -1,4 +1,4 @@
-// The cards of My box, in the order of Sinko web/pb-box.js build() (line 750): updates, how the box is doing, new addresses of blocked apps,
+// The cards of My box, in the order of Sinko web/pb-box.js build() (line 756): updates, how the box is doing, new addresses of blocked apps,
 // addresses, the parent password, backup and restore, restart or shut down, the counter, and about. Each draws what src/state/myBox.ts
 // says and calls it; the questions before a restore, a restart and a shut-down are the phone's own, with the red button.
 import * as Clipboard from 'expo-clipboard';
@@ -59,8 +59,8 @@ function Sub({ children }: { children: string }) {
   return <Text variant="heading" role="header" style={{ marginTop: space.sm }}>{children}</Text>;
 }
 
-// ------------------------------------------------------------------ updates (renderUpdate, line 878)
-/** pb-box.js describeUpdate (line 943): the words, icon and tone of the update card's status line. */
+// ------------------------------------------------------------------ updates (renderUpdate, line 884)
+/** pb-box.js describeUpdate (line 949): the words, icon and tone of the update card's status line. */
 function describeUpdate(card: UpdateCard, serverNow: number): { icon: IconName; text: string; tone: Tone } {
   const { phase, view, v } = card;
   if (phase === 'starting') return { icon: 'refresh', text: t('boxStarting'), tone: 'busy' };
@@ -171,11 +171,11 @@ export function UpdatesCard({ my, v, m, serverNow }: { my: MyBox; v: MyBoxView; 
   );
 }
 
-// ------------------------------------------------------------------ how the box is doing (renderHealth, line 976)
+// ------------------------------------------------------------------ how the box is doing (renderHealth, line 982)
 type Dict = Record<string, unknown>;
 const dict = (x: unknown): Dict | null => (x && typeof x === 'object' ? (x as Dict) : null);
 
-/** pb-box.js renderZone (line 1020): the box's time zone, a warning when it is universal time, the general words on a box that does not say. */
+/** pb-box.js renderZone (line 1026): the box's time zone, a warning when it is universal time, the general words on a box that does not say. */
 function zoneText(info: BoxInfo | null): { text: string; warn: boolean } {
   const z = zoneInfo(info, -new Date().getTimezoneOffset());
   if (z.kind === 'utc') return { text: t('boxClockZoneUtc'), warn: true };
@@ -239,7 +239,7 @@ export function HealthCard({ v, info, serverNow, clockOffsetMs }: { v: MyBoxView
   );
 }
 
-// ------------------------------------------------------------------ new addresses of blocked apps (renderLearn, line 1071)
+// ------------------------------------------------------------------ new addresses of blocked apps (renderLearn, line 1077)
 export function LearnCard({ my, v, m }: { my: MyBox; v: MyBoxView; m: Model }) {
   const names: Record<string, string> = {};
   m.services.forEach((s) => { names[s.meta.id] = getLang() === 'ar' ? s.meta.ar : s.meta.name; });
@@ -268,10 +268,10 @@ export function LearnCard({ my, v, m }: { my: MyBox; v: MyBoxView; m: Model }) {
   );
 }
 
-// ------------------------------------------------------------------ addresses (renderNetwork, line 1035)
+// ------------------------------------------------------------------ addresses (renderNetwork, line 1041)
 const ADDRESS_LABELS = { ip: ['boxNetIp', 'boxNetIpNote'], name: ['boxNetName', 'boxNetNameNote'], local: ['boxNetLocal', 'boxNetLocalNote'] } as const;
 
-/** Copy, which says Copied for a moment (pb-box.js copyText, line 1421). */
+/** Copy, which says Copied for a moment (pb-box.js copyText, line 1427). */
 function CopyButton({ what, value, session, testID }: { what: string; value: string; session: BoxSession; testID?: string }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -313,8 +313,8 @@ export function AddressesCard({ v, info, host, session }: { v: MyBoxView; info: 
   );
 }
 
-// ------------------------------------------------------------------ the parent password (onPassword, line 1444)
-/** The screen gives it a new key each time the parent leaves the tab, so nothing typed here stays (pb-box.js clearSecrets, line 710). */
+// ------------------------------------------------------------------ the parent password (onPassword, line 1450)
+/** The screen gives it a new key each time the parent leaves the tab, so nothing typed here stays (pb-box.js clearSecrets, line 716). */
 export function PasswordCard({ my, v }: { my: MyBox; v: MyBoxView }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -353,7 +353,7 @@ export function PasswordCard({ my, v }: { my: MyBox; v: MyBoxView }) {
   );
 }
 
-// ------------------------------------------------------------------ backup and restore (onBackup, line 1485; onRestore, line 1533)
+// ------------------------------------------------------------------ backup and restore (onBackup, line 1495; onRestore, line 1543)
 interface Picked { uri: string; name: string; size?: number }
 
 export function BackupCard({ my, v }: { my: MyBox; v: MyBoxView }) {
@@ -399,7 +399,7 @@ export function BackupCard({ my, v }: { my: MyBox; v: MyBoxView }) {
   );
 }
 
-// ------------------------------------------------------------------ restart or shut down (renderPower, line 1114; onPower, line 1586)
+// ------------------------------------------------------------------ restart or shut down (renderPower, line 1120; onPower, line 1596)
 export function PowerCard({ my, v }: { my: MyBox; v: MyBoxView }) {
   const ink = useToneInk();
   function ask(action: PowerAction) {
@@ -425,7 +425,7 @@ export function PowerCard({ my, v }: { my: MyBox; v: MyBoxView }) {
   );
 }
 
-// ------------------------------------------------------------------ the counter (renderCounter, line 1058)
+// ------------------------------------------------------------------ the counter (renderCounter, line 1064)
 export function CounterCard({ my, v }: { my: MyBox; v: MyBoxView }) {
   const st = v.st;
   if (!st) return null;
@@ -448,9 +448,9 @@ export function CounterCard({ my, v }: { my: MyBox; v: MyBoxView }) {
   );
 }
 
-// ------------------------------------------------------------------ about (renderAbout, line 1091)
+// ------------------------------------------------------------------ about (renderAbout, line 1097)
 const LINKS: [LinkKey, string][] = [['home', 'boxLinkHome'], ['issues', 'boxLinkIssues'], ['releases', 'boxLinkReleases'], ['privacy', 'boxLinkPrivacy'],
-  ['license', 'boxLinkLicense'], ['support', 'boxLinkSupport'], ['buy', 'boxLinkBuy']];
+  ['terms', 'boxLinkTerms'], ['license', 'boxLinkLicense'], ['support', 'boxLinkSupport'], ['buy', 'boxLinkBuy']];
 
 export function AboutCard({ v }: { v: MyBoxView }) {
   const l = v.links || {};

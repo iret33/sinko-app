@@ -1,6 +1,6 @@
 // From "the app is opened" to "signed in", against the development box: the claim of a box with no password (npm run mock -- --open),
 // signing out and in, a wrong password, "Keep me signed in" across a restart of the app, a session that ends while the app is open, the
-// two-factor answers, the two kinds of 429, and a box with a newer contract than the app.
+// two-factor answers, the two kinds of 429, a box with a newer contract than the app, and the terms of use (Sinko 3.2.1) before the tabs.
 import assert from 'node:assert/strict';
 
 import { ApiError } from '../../src/api/client';
@@ -8,6 +8,7 @@ import { setLang, t } from '../../src/i18n';
 import {
   ClaimTaken, boxFeatures, createBoxesStore, createConnection, createSessions, parseBoxInfoForTest, type Connection, type KeyValueStorage, type SecretStorage,
 } from './signinHelpers';
+import { termsChoices } from '../../src/core';
 import { startMockBox, type MockBox } from '../mockBox';
 
 const memory = (): KeyValueStorage => {
@@ -68,7 +69,7 @@ describe('a box with no password yet (--open)', () => {
     assert.equal(gateOf(conn).phase, 'claim');
   });
 
-  test('the claim: choose the password, signed in at once; a second phone then finds it taken and signs in instead', async () => {
+  test('the claim: choose the password, signed in at once, then the terms of use; a second phone then finds it taken and signs in instead', async () => {
     const p = phone(box);
     const conn = p.app();
     await conn.addBox(p.url);
@@ -76,8 +77,8 @@ describe('a box with no password yet (--open)', () => {
     assert.equal(gateOf(conn).phase, 'claim');
     p.sent.length = 0;
     await conn.claim('family-pass-1');
-    assert.equal(gateOf(conn).phase, 'ready');
-    assert.deepEqual(p.sent.filter((s) => !s.includes('box.json')), ['PATCH /api/config', 'POST /api/auth']);
+    assert.equal(gateOf(conn).phase, 'terms', 'a fresh box: the terms of use come before the tabs');
+    assert.deepEqual(p.sent.filter((s) => !s.startsWith('GET ')), ['PATCH /api/config', 'POST /api/auth'], 'nothing written before the parent agrees');
     const { box: saved } = conn.current.get();
     assert.ok(saved && conn.current.get().client);
     assert.match(p.keychain.data.get('sinko.sid.' + saved.id) || '', /^sid\d+$/, 'the session is kept');
@@ -100,7 +101,8 @@ describe('a box with a password (test)', () => {
   beforeAll(async () => { box = await startMockBox(); setLang('en'); });
   afterAll(async () => { await box.stop(); });
   afterEach(async () => {
-    for (const [path, body] of [['/totp', { code: null }], ['/seats', { full: false }], ['/rate-limit', { on: false }], ['/box-info', { reset: true }]] as const) {
+    for (const [path, body] of [['/totp', { code: null }], ['/seats', { full: false }], ['/rate-limit', { on: false }], ['/box-info', { reset: true }],
+      ['/terms', { agreed: 1 }]] as const) {
       await box.dev(path, body);
     }
   });
@@ -274,11 +276,71 @@ describe('a box with a password (test)', () => {
     await session.writeState((st) => { st.setup.done = true; });
     assert.equal(session.model()!.state.setup.done, true, 'api 1 is this app\'s: written');
 
-    assert.deepEqual(boxFeatures(parseBoxInfoForTest('3.1.0')), { learning: true });
-    assert.deepEqual(boxFeatures(parseBoxInfoForTest('3.2.0')), { learning: true });
-    assert.deepEqual(boxFeatures(parseBoxInfoForTest('3.0.4')), { learning: false }, 'learning came with 3.1.0');
-    assert.deepEqual(boxFeatures(parseBoxInfoForTest('')), { learning: false }, 'an unknown version: hidden');
-    assert.deepEqual(boxFeatures(null), { learning: false });
+    assert.deepEqual(boxFeatures(parseBoxInfoForTest('3.1.0')), { learning: true, terms: false });
+    assert.deepEqual(boxFeatures(parseBoxInfoForTest('3.2.0')), { learning: true, terms: false });
+    assert.deepEqual(boxFeatures(parseBoxInfoForTest('3.2.1')), { learning: true, terms: true }, 'the terms of use came with 3.2.1');
+    assert.deepEqual(boxFeatures(parseBoxInfoForTest('3.3.0')), { learning: true, terms: true });
+    assert.deepEqual(boxFeatures(parseBoxInfoForTest('3.0.4')), { learning: false, terms: false }, 'learning came with 3.1.0');
+    assert.deepEqual(boxFeatures(parseBoxInfoForTest('')), { learning: false, terms: false }, 'an unknown version: hidden');
+    assert.deepEqual(boxFeatures(null), { learning: false, terms: false });
+  });
+
+  test('the terms of use: asked after signing in until the parent agrees, again after a restart; agreeing writes once and opens the tabs', async () => {
+    await box.dev('/terms', { agreed: 0 });                     // a box just updated to 3.2.1 (or later): nobody has agreed yet
+    const p = phone(box);
+    const conn = p.app();
+    await conn.addBox(p.url);
+    await conn.check();
+    assert.equal(gateOf(conn).phase, 'signIn');
+    await conn.signIn('test', undefined, true);
+    assert.equal(gateOf(conn).phase, 'terms', 'the terms come before the tabs');
+    const session = conn.current.get().session!;
+    const st = session.model()!.state;
+    assert.deepEqual([st.terms, st.learn.on], [{ agreed: 0 }, false], 'nothing decided before the parent agrees');
+
+    // The app is closed and opened again before the parent answers: the terms come again, without a sign-in.
+    const again = p.app();
+    await again.start();
+    assert.equal(gateOf(again).phase, 'terms');
+
+    // "I agree, continue" with learning on and the counter switched off: one write of the shared state, then the tabs.
+    const choices = { ...termsChoices(st, session.view.get().boxInfo), count: false };
+    p.sent.length = 0;
+    await again.agreeTerms(choices);
+    assert.equal(gateOf(again).phase, 'ready');
+    assert.deepEqual(p.sent.filter((r) => r.startsWith('PUT ')), ['PUT /api/groups/pb-state'], 'one write');
+    const stored = again.current.get().session!.model()!.state;
+    assert.deepEqual([stored.terms, stored.learn, stored.telemetry.on], [{ agreed: 1 }, { on: true }, choices.counter ? false : null]);
+
+    // Agreed once: the next start opens the tabs.
+    const third = p.app();
+    await third.start();
+    assert.equal(gateOf(third).phase, 'ready');
+  });
+
+  test('the terms of use: an older box is never asked (it drops terms.agreed on its next write), nor a newer contract, nor one where nothing could be read', async () => {
+    await box.dev('/terms', { agreed: 0 });
+    await box.dev('/box-info', { version: '3.2.0' });
+    const p = phone(box);
+    const conn = p.app();
+    await conn.addBox(p.url);
+    await conn.check();
+    await conn.signIn('test');
+    assert.equal(gateOf(conn).phase, 'ready', '3.2.0 has no terms screen');
+    await box.dev('/box-info', { reset: true });
+    await box.dev('/box-info', { api: 2 });                      // a newer contract: the answer could not be written, the tabs say why
+    const newer = p.app();
+    await newer.start();
+    assert.equal(gateOf(newer).phase, 'ready', 'never stuck on terms it cannot store');
+    await box.dev('/box-info', { reset: true });
+    await box.dev('/installed', { done: false });               // no Sinko groups: nothing to read the terms from
+    try {
+      const other = p.app();
+      await other.start();
+      assert.equal(gateOf(other).phase, 'ready', 'the tabs say setup is not finished');
+    } finally {
+      await box.dev('/installed', { done: true });
+    }
   });
 
   test('the box\'s own name and number from box.json go into the boxes list', async () => {
