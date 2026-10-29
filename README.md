@@ -213,6 +213,20 @@ for: `store/screenshots/<locale>/<device>/`. It needs Release builds (`npx expo 
 `app.json` (`ios.privacyManifests`, `ios.config`). What changed, version by version: [CHANGELOG.md](CHANGELOG.md). How a version reaches
 the testers (EAS Build, TestFlight's internal testing with asc, Google Play's internal track): [RELEASING.md](RELEASING.md).
 
+## The box's page and its QR code
+
+The QR code printed on the box opens <https://iret33.github.io/sinko-app/>: the App Store, Google Play, a setup guide for someone who has never
+set up a gadget (English and Arabic, with the app's own words for every button) and a message to copy into an AI that helps one step at a
+time. It is `docs/`, which GitHub Pages serves from the `gh-pages` branch (`git subtree push --prefix docs origin gh-pages`, see
+[docs/README.md](docs/README.md)); the store links are in `docs/links.js`, so they change without reprinting a box.
+
+```bash
+npm run box-qr
+```
+
+Makes the code and a label with it in `print/` (SVG, PNG, PDF; macOS: CoreImage, CoreText and Vision, which reads every file back) for the
+address in `package.json`. What to send the printer, and how big: [print/README.md](print/README.md).
+
 ## Router guides
 
 The router screen has room for a guide of its own for the routers Batelco, Zain and stc give to homes: `src/content/routers/<brand>.<lang>.md`,
@@ -244,5 +258,7 @@ npm run build-guides
 | `locales/` | The Local Network prompt in English and Arabic (iOS). |
 | `mock/` | The development box. `scheduler.ts` is shared with the demo box. |
 | `store/` | The store texts, the app's privacy statement, Google Play's graphics, and the screenshots with their Maestro flow. |
-| `scripts/` | `sync-contract`, `sync-strings`, `build-guides`, `build-demo`, `build-icons` (with `brand/render.swift`) and `screenshots`. |
+| `docs/` | The box's page, served by GitHub Pages from `gh-pages`: the store links, the setup guide and the message for an AI. |
+| `print/` | The QR code on the box and its label, from `npm run box-qr`. |
+| `scripts/` | `sync-contract`, `sync-strings`, `build-guides`, `build-demo`, `build-icons` (with `brand/render.swift`), `box-qr.swift` and `screenshots`. |
 | `test/` | The tests and Sinko's fixtures. |
