@@ -20,3 +20,16 @@ and the emulator's screenshots have none. The status bars are set to 9:41, full 
 Requirements checked on 25 October 2026 against Apple's
 [screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications) and Google
 Play's [preview assets](https://support.google.com/googleplay/android-developer/answer/9866151). Check them again before each submission.
+
+## With headlines, for the store listings
+
+`npm run store-headers` (`scripts/store-headers.mts`) puts a short headline above each of these screenshots and writes them, at the same
+sizes, to `store/screenshots-headed/<locale>/<device>/`: the app's lagoon behind, the headline in IBM Plex Sans Arabic Bold, and the
+screenshot in Apple's device frame for the App Store sizes (iPhone 17 Pro Max, iPhone 17 Pro, iPad Pro 13), unframed for Google Play. These
+are the ones to upload. The headlines are in `store/drafts/screenshot-headlines.json`, one per screen and language, kept to a short phrase
+that adds to the picture, as Apple's [asset best practices](https://developer.apple.com/app-store/asset-best-practices/) ask.
+
+It needs Koubou 0.20.0 (`pip install koubou==0.20.0`, then `kou setup-frames` once) in the Python named by `KOUBOU_PYTHON` (default
+`python3`), and runs it through `scripts/koubou-tall.py`: Koubou's text lines are otherwise too short for Arabic, and cut off the dots and
+tails below the line. Check a set with `asc screenshots validate --path store/screenshots-headed/en-GB/iphone-6.9 --device-type
+APP_IPHONE_67` (`APP_IPHONE_61` for 6.3", `APP_IPAD_PRO_3GEN_129` for the iPad).

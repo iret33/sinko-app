@@ -23,6 +23,7 @@
     "build-icons": "node scripts/build-icons.mts",
     "box-qr": "swift scripts/box-qr.swift https://iret33.github.io/sinko-app/ print",
     "screenshots": "node scripts/screenshots.mts",
+    "store-headers": "node scripts/store-headers.mts",
     "store-metadata": "node scripts/store-metadata.mts"
   },
   "dependencies": {

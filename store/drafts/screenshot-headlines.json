@@ -1,0 +1,19 @@
+{
+ "comment": "The headline above each store screenshot (npm run store-headers), by screen, in the screenshots' order. Short: one line at the phones' size.",
+ "en-GB": {
+  "1-home": "The internet at home, in one tap",
+  "2-apps": "Block the apps you choose",
+  "3-activity": "See what the box stopped today",
+  "4-devices": "Pause any child’s device",
+  "5-bedtime": "Bedtime for the Wi‑Fi",
+  "6-my-box": "Look after your box"
+ },
+ "ar": {
+  "1-home": "إنترنت البيت بضغطة واحدة",
+  "2-apps": "احظر التطبيقات التي تختارها",
+  "3-activity": "شاهد ما أوقفه الصندوق اليوم",
+  "4-devices": "أوقف أي جهاز لطفلك مؤقتًا",
+  "5-bedtime": "وقت نوم للواي فاي",
+  "6-my-box": "اعتنِ بصندوقك"
+ }
+}

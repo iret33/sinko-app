@@ -292,12 +292,12 @@ asc metadata keywords audit --app "$APP_ID" --version "$VERSION" --output table
 ### 8. The App Store's screenshots
 
 asc uploads screenshots from a reviewed, approved set, filed by App Store Connect's locale and then by device. The App Store's three sizes
-are copied out of `store/screenshots` (the Android ones stay there): iPhone 6.9" (1320 × 2868, App Store Connect's `APP_IPHONE_67`),
+are copied out of `store/screenshots-headed`, the screenshots with their headlines (`npm run store-headers`; the Android ones stay there): iPhone 6.9" (1320 × 2868, App Store Connect's `APP_IPHONE_67`),
 iPhone 6.3" (1206 × 2622, `APP_IPHONE_61`) and iPad 13" (2064 × 2752, `APP_IPAD_PRO_3GEN_129`). They are not framed, so the same folder
 serves as raw and framed.
 
 ```bash
-rm -rf .asc/screenshots .asc/screenshots-review && mkdir -p .asc/screenshots/en-GB .asc/screenshots/ar-SA && for d in iphone-6.9 iphone-6.3 ipad-13; do cp -R store/screenshots/en-GB/$d .asc/screenshots/en-GB/ && cp -R store/screenshots/ar/$d .asc/screenshots/ar-SA/; done
+rm -rf .asc/screenshots .asc/screenshots-review && mkdir -p .asc/screenshots/en-GB .asc/screenshots/ar-SA && for d in iphone-6.9 iphone-6.3 ipad-13; do cp -R store/screenshots-headed/en-GB/$d .asc/screenshots/en-GB/ && cp -R store/screenshots-headed/ar/$d .asc/screenshots/ar-SA/; done
 ```
 
 ```bash
