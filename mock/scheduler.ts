@@ -252,16 +252,14 @@ export class Scheduler {
       : { day: d.getUTCDay(), minute: d.getUTCHours() * 60 + d.getUTCMinutes() };
   }
 
-  /** bin/sinko Controller.apply: only groups that change are written, then the DNS cache is cleared. */
+  /** bin/sinko Controller.apply: only groups that change are written; nothing is cleared or restarted afterwards (Sinko 3.3.3). */
   private async apply(blocked: Record<string, boolean>, offline: boolean, groups: Record<string, Group>): Promise<void> {
-    let changed = false;
     for (const id of this.services) {
       const g = groups['pb-svc-' + id], want = !!blocked[id];
-      if (g && !!g.enabled !== want) { await this.admin.call('PUT', '/api/groups/' + encodeURIComponent(g.name), { name: g.name, comment: g.comment || '', enabled: want }); changed = true; }
+      if (g && !!g.enabled !== want) await this.admin.call('PUT', '/api/groups/' + encodeURIComponent(g.name), { name: g.name, comment: g.comment || '', enabled: want });
     }
     const g = groups['pb-offline'];
-    if (g && !!g.enabled !== offline) { await this.admin.call('PUT', '/api/groups/pb-offline', { name: g.name, comment: g.comment || '', enabled: offline }); changed = true; }
-    if (changed) await this.admin.call('POST', '/api/action/restartdns');
+    if (g && !!g.enabled !== offline) await this.admin.call('PUT', '/api/groups/pb-offline', { name: g.name, comment: g.comment || '', enabled: offline });
   }
 
   /** The dev menu's "End the timer now": the stored timer's time is up (as if it had run out), then a pass ends it as the box does. */

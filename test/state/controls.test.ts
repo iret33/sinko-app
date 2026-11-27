@@ -1,6 +1,6 @@
 // The main page's controls (src/state/controls.ts) against the development box: each one sends Pi-hole exactly the writes Sinko web/app.js
-// sends for it (the same groups, client rows and shared state, with the same bodies, in the same order, and one DNS cache flush after a
-// change), and the box ends up as the page leaves it. The box plays the scheduler: the dev menu ends a timer and starts and ends bedtime.
+// sends for it (the same groups, client rows and shared state, with the same bodies, in the same order, and never a restart of Pi-hole
+// after a change: Sinko 3.3.2), and the box ends up as the page leaves it. The box plays the scheduler: the dev menu ends a timer and starts and ends bedtime.
 import assert from 'node:assert/strict';
 
 import type { Client } from '../../src/api/client';
@@ -43,7 +43,6 @@ function putGroup(m: Model, name: string, enabled: boolean): string {
   const g = m.groups[name];
   return 'PUT /api/groups/' + encodeURIComponent(name) + ' ' + JSON.stringify({ name, comment: g.comment || '', enabled });
 }
-const FLUSH = 'POST /api/action/restartdns';
 /** The PUT of the shared state (app.js writeState, line 837), whatever it holds. */
 const isStateWrite = (w: string) => w.startsWith('PUT /api/groups/pb-state ');
 const storedState = (w: string) => JSON.parse(JSON.parse(w.slice('PUT /api/groups/pb-state '.length)).comment);
@@ -66,18 +65,18 @@ beforeAll(async () => {
 });
 afterAll(async () => { await box.stop(); });
 
-test('an app: one group switched (toggleService), the cache cleared once, the model loaded again', async () => {
+test('an app: one group switched (toggleService), nothing restarted, the model loaded again', async () => {
   let m = await load();
   mark();
   assert.equal(await controls.toggleService('youtube'), true);
-  assert.deepEqual(writes(), [putGroup(m, 'pb-svc-youtube', true), FLUSH]);
-  assert.ok(sent.slice(sent.findIndex((r) => r.path === '/api/action/restartdns')).some((r) => r.path === '/api/groups'), 'then loaded');
+  assert.deepEqual(writes(), [putGroup(m, 'pb-svc-youtube', true)], 'and no POST /api/action/restartdns: it would stop every device\'s lookups');
+  assert.ok(sent.slice(sent.findIndex((r) => r.path === '/api/groups/pb-svc-youtube')).some((r) => r.path === '/api/groups'), 'then loaded');
   m = session.model()!;
   assert.deepEqual(blockedNow(m), ['youtube']);
   assert.equal(session.view.get().notice?.text, 'YouTube blocked');
   mark();
   await controls.toggleService('youtube');
-  assert.deepEqual(writes(), [putGroup(m, 'pb-svc-youtube', false), FLUSH]);
+  assert.deepEqual(writes(), [putGroup(m, 'pb-svc-youtube', false)]);
   assert.deepEqual(blockedNow(session.model()!), []);
 });
 
@@ -85,11 +84,11 @@ test('Block all and Allow all: every app that changes, in services.json order; n
   const m = await load();
   mark();
   await controls.setAll(true);
-  assert.deepEqual(writes(), m.services.map((s) => putGroup(m, s.group.name, true)).concat([FLUSH]));
+  assert.deepEqual(writes(), m.services.map((s) => putGroup(m, s.group.name, true)));
   assert.equal(session.view.get().notice?.text, 'All apps blocked');
   mark();
   assert.equal(await controls.setAll(true), true);
-  assert.deepEqual(writes(), [], 'every app is blocked already: no write and no flush');
+  assert.deepEqual(writes(), [], 'every app is blocked already: nothing is sent');
   await controls.setAll(false);
   assert.deepEqual(blockedNow(session.model()!), []);
 });
@@ -98,7 +97,7 @@ test('the hero: Turn internet off and on write pb-offline only', async () => {
   const m = await load();
   mark();
   await controls.setInternet(true);
-  assert.deepEqual(writes(), [putGroup(m, G.offline, true), FLUSH]);
+  assert.deepEqual(writes(), [putGroup(m, G.offline, true)]);
   assert.equal(session.model()!.offline, true);
   assert.equal(session.view.get().notice?.text, 'Internet turned off');
 });
@@ -114,7 +113,7 @@ test('Homework outside bedtime: the homework apps blocked, the others allowed, a
   // The apps whose state changes, in services.json order, then the internet.
   const apps = m.services.filter((s) => s.meta.homework !== was[s.meta.id]).map((s) => putGroup(m, s.group.name, s.meta.homework));
   assert.ok(apps.some((x) => x.includes('pb-svc-whatsapp') && x.endsWith('"enabled":false}')));
-  assert.deepEqual(writes(), apps.concat([putGroup(m, G.offline, false), FLUSH]));
+  assert.deepEqual(writes(), apps.concat([putGroup(m, G.offline, false)]));
   const after = session.model()!;
   assert.deepEqual(blockedNow(after), hw);
   assert.ok(blockedNow(after).includes('tiktok') && !blockedNow(after).includes('whatsapp'), 'ui_smoke: TikTok blocked, WhatsApp kept');
@@ -130,7 +129,7 @@ test('Homework during bedtime (started from the dev menu) changes the apps and l
   assert.equal(m.offline, true, 'and the box turned the internet off');
   mark();
   await controls.homework();
-  assert.deepEqual(writes(), homeworkApps(m).map((id) => putGroup(m, 'pb-svc-' + id, true)).concat([FLUSH]), 'no pb-offline');
+  assert.deepEqual(writes(), homeworkApps(m).map((id) => putGroup(m, 'pb-svc-' + id, true)), 'no pb-offline');
   m = session.model()!;
   assert.equal(m.offline, true);
   await box.dev('/bedtime', { now: 'off' });
@@ -148,9 +147,9 @@ test('Free time: the rules from before kept in the timer, everything allowed; En
   const t0 = nowSec();
   assert.equal(await controls.startTimer('free', 60), true);
   const w = writes();
-  assert.deepEqual(w.slice(0, -2), before.map((id) => putGroup(m, 'pb-svc-' + id, false)), 'every blocked app allowed; the internet is on already');
-  assert.ok(isStateWrite(w[w.length - 2]) && w[w.length - 1] === FLUSH, 'then the state, then the cache');
-  const tm = storedState(w[w.length - 2]).timer;
+  assert.deepEqual(w.slice(0, -1), before.map((id) => putGroup(m, 'pb-svc-' + id, false)), 'every blocked app allowed; the internet is on already');
+  assert.ok(isStateWrite(w[w.length - 1]), 'then the state, and nothing after it');
+  const tm = storedState(w[w.length - 1]).timer;
   assert.equal(tm.mode, 'free');
   assert.ok(Math.abs(tm.until - (Math.round(t0) + 3600)) <= 2, 'an hour from now on the box\'s clock');
   const snap: Record<string, boolean> = {};
@@ -164,8 +163,8 @@ test('Free time: the rules from before kept in the timer, everything allowed; En
   mark();
   assert.equal(await controls.endTimer(), true);
   const e = writes();
-  assert.deepEqual(e.slice(0, -2), before.map((id) => putGroup(after, 'pb-svc-' + id, true)));
-  assert.equal(storedState(e[e.length - 2]).timer, null);
+  assert.deepEqual(e.slice(0, -1), before.map((id) => putGroup(after, 'pb-svc-' + id, true)));
+  assert.equal(storedState(e[e.length - 1]).timer, null);
   after = session.model()!;
   assert.deepEqual(blockedNow(after), before, 'ui_smoke: the rules from before the timer are back');
   assert.equal(after.state.timer, null);
@@ -178,7 +177,7 @@ test('Offline break: the internet off with the apps kept; the box ends it (dev m
   await controls.startTimer('block', 45);
   const w = writes();
   assert.equal(w[0], putGroup(m, G.offline, true));
-  assert.equal(w.length, 3);
+  assert.equal(w.length, 2, 'the internet off, then the state: nothing restarted');
   assert.deepEqual(storedState(w[1]).timer.snapshot, { services: Object.fromEntries(m.services.map((s) => [s.meta.id, s.blocked])), offline: false });
   assert.equal(session.model()!.offline, true);
   const ended = await box.dev<{ ok: boolean; ended: boolean }>('/timer/end', {});
@@ -237,12 +236,12 @@ test('Pause and Resume: pb-paused added to the device\'s row and taken off (togg
   const pid = m.groups[G.paused].id;
   mark();
   await controls.togglePause(k.row.client);
-  assert.deepEqual(writes(), ['PUT /api/clients/AA%3ABB%3ACC%3A00%3A00%3A01 ' + JSON.stringify({ comment: 'Sara', groups: k.row.groups.concat([pid]) }), FLUSH]);
+  assert.deepEqual(writes(), ['PUT /api/clients/AA%3ABB%3ACC%3A00%3A00%3A01 ' + JSON.stringify({ comment: 'Sara', groups: k.row.groups.concat([pid]) })]);
   assert.equal(session.model()!.kids[0].paused, true);
   assert.equal(session.view.get().notice?.text, '⁨Sara⁩ paused');
   mark();
   await controls.togglePause(k.row.client);
-  assert.deepEqual(writes(), ['PUT /api/clients/AA%3ABB%3ACC%3A00%3A00%3A01 ' + JSON.stringify({ comment: 'Sara', groups: k.row.groups }), FLUSH]);
+  assert.deepEqual(writes(), ['PUT /api/clients/AA%3ABB%3ACC%3A00%3A00%3A01 ' + JSON.stringify({ comment: 'Sara', groups: k.row.groups })]);
   assert.equal(session.model()!.kids[0].paused, false);
 });
 
@@ -250,7 +249,7 @@ test('Remove: a row with only Sinko\'s groups is deleted; one with a group of th
   let m = await load();
   mark();
   await controls.removeKid('AA:BB:CC:00:00:01');
-  assert.deepEqual(writes(), ['DELETE /api/clients/AA%3ABB%3ACC%3A00%3A00%3A01', FLUSH], 'the app clears the cache after a delete too (the page does not)');
+  assert.deepEqual(writes(), ['DELETE /api/clients/AA%3ABB%3ACC%3A00%3A00%3A01'], 'as the page: nothing restarted after a delete');
   assert.deepEqual(session.model()!.kids, []);
   assert.ok(!session.model()!.clients.some((c) => c.client === 'AA:BB:CC:00:00:01'));
   await client.call('POST', '/api/groups', { body: { name: 'owner-tablets', comment: 'the owner\'s own', enabled: true } });
@@ -260,7 +259,7 @@ test('Remove: a row with only Sinko\'s groups is deleted; one with a group of th
   m = await load();
   mark();
   await controls.removeKid('192.168.1.22');
-  assert.deepEqual(writes(), ['PUT /api/clients/192.168.1.22 ' + JSON.stringify({ comment: 'Ali', groups: [0, own] }), FLUSH]);
+  assert.deepEqual(writes(), ['PUT /api/clients/192.168.1.22 ' + JSON.stringify({ comment: 'Ali', groups: [0, own] })]);
   const row = session.model()!.clients.find((c) => c.client === '192.168.1.22');
   assert.deepEqual(row && [row.comment, row.groups], ['Ali', [0, own]]);
   assert.deepEqual(session.model()!.kids, []);
@@ -279,7 +278,7 @@ test('Save bedtime: the schedule written, every other field kept; the page\'s ch
   assert.deepEqual(writes(), []);
   assert.equal(await controls.saveBedtime({ enabled: true, start: '21:30', end: '06:15', days: [4, 0] }), true);
   const w = writes();
-  assert.equal(w.length, 1, 'only the state: a schedule is no rule, so no cache flush');
+  assert.equal(w.length, 1, 'only the state');
   const st = storedState(w[0]);
   assert.deepEqual(st.schedule, { enabled: true, start: '21:30', end: '06:15', days: [0, 4] });
   assert.equal(st.update.latest, '3.9.0');

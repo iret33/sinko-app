@@ -138,10 +138,6 @@ export function createSetup(deps: SetupDeps): Setup {
     return session.run(async () => {
       const r = deviceRequest(m, addr, name);
       await client.call(r.method, r.path, { body: r.body });
-      // The page sends this request with call() itself, not putClient, so its run() clears no DNS cache after adding a device. The app
-      // does (run() posts /api/action/restartdns after the action), on purpose: a child's device that asked for an app before it was added
-      // would otherwise keep the answers Pi-hole had cached for it, and an app blocked for children would still open on it for a while.
-      session.rulesChanged();
     }, () => t('deviceAdded', { n: shown })).then(() => {
       if (shadow.length) session.toast(t('shadowedToast', { n: shown, r: shadow.map((x) => ltr(x.client)).join(', ') }), true);
     });

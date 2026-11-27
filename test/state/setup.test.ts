@@ -98,7 +98,7 @@ test('the whole setup list: the router and the first child\'s device; then setup
   await eventually(() => setup.list()!.items[1].done, 5000, 'the model to be loaded again and the step ticked');
   release();
 
-  // The first child's device: from the picker, as submitDevice adds it, then the DNS cache is cleared. With it everything is done, and
+  // The first child's device: from the picker, as submitDevice adds it (and nothing restarted). With it everything is done, and
   // setup.done is written by the watcher, once.
   const entries = pickerEntries(session.model()!, client.clock.nowSec());
   assert.deepEqual(entries.map((e) => [e.label, e.mine]).slice(0, 2), [['Sara-iPad', true], ['ali-galaxy', false]]);
@@ -107,7 +107,7 @@ test('the whole setup list: the router and the first child\'s device; then setup
   await setup.addDevice(ali.addr, ' Ali ');
   const post = sent.find((s) => s.what === 'POST /api/clients')!;
   assert.deepEqual(post.body, { client: 'AA:BB:CC:00:00:02', comment: 'Ali', groups: (post.body as { groups: number[] }).groups });
-  assert.ok(what().indexOf('POST /api/action/restartdns') > what().indexOf('POST /api/clients'), 'the cache is cleared after the device is added');
+  assert.ok(!what().includes('POST /api/action/restartdns'), 'Pi-hole is not restarted after a device is added');
   assert.equal(plain(session.view.get().notice?.text), 'Ali added');
   assert.deepEqual(session.model()!.kids.map((k) => k.name), ['Ali']);
   assert.deepEqual(setup.list()!.items.map((i) => i.done), [true, true, true]);
@@ -146,7 +146,7 @@ test('adding an address that has a client row already keeps its groups; an IP ro
   assert.ok(put, what().join('\n'));
   assert.equal((put.body as { comment: string }).comment, 'Lenovo', 'no name typed: the row keeps its own');
   assert.equal((put.body as { groups: number[] }).groups[0], 0, 'its own groups first');
-  assert.ok(what().includes('POST /api/action/restartdns'));
+  assert.ok(!what().includes('POST /api/action/restartdns'));
   assert.deepEqual([plain(session.view.get().notice?.text), session.view.get().notice?.error],
     ['AA:BB:CC:00:00:44 added, but Pi-hole has another rule (192.168.1.0/24) that overrides it. Remove that rule in Pi-hole admin.', true]);
   await client.call('DELETE', '/api/clients/' + encodeURIComponent('192.168.1.0/24'));

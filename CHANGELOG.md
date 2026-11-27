@@ -38,6 +38,9 @@ The first version, for iPhone, iPad and Android, in English and Arabic.
   (never a site's name), and the detail sheet.
 - My box: updates, how the box is doing, what it learned, its addresses, the parent password, backup and restore, restart and shut down,
   the counter and About; the language, Keep me signed in, Alerts, Setup help and Pi-hole's own page.
+- A change applies at once and never stops the internet: like Sinko 3.3.2's page, the app no longer restarts the box's Pi-hole after an
+  Allow or Block, the big key, a timer, a pause or a device added or removed (`POST /api/action/restartdns`). On an Orange Pi Zero 3 each
+  restart left every device at home without answers for about two seconds.
 - Widgets for the Home Screen and the Lock Screen, with Turn internet off or on and Undo; never a child's or a device's name.
 - Alerts, each off until switched on: the box stops answering, needs attention, has a new version, or a new device joins the Wi‑Fi. Local
   notifications only, looked for in the background only while on the box's Wi‑Fi.
