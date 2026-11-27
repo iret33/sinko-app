@@ -85,9 +85,9 @@ nobody but the box can take it.
 
 ## What the app does
 
-- **Which way.** `connection.check()` (start, coming back to the front, "Try again") first asks for `/pb/box.json` at home with a short
+- **Which way.** `connection.check()` (start, "Try again") first asks for `/pb/box.json` at home with a short
   timeout (2.5 s), and checks it is the same box (`boxId`). If that fails and the box is paired, it asks through the relay. Every request
-  then takes that way; a request that gets no answer makes the next `check` look again (at most every 15 s). Nothing reads the Wi‑Fi's
+  then takes that way. A request that gets no answer looks for the way again (at most every 15 s), and while away the app asks the home address again at most once a minute, since through the relay nothing fails. Nothing reads the Wi‑Fi's
   name (that needs the location permission on both systems).
 - **The host rule is unchanged.** Away, requests do not go to an address at all: the client is given the relay's `fetch` and a host rule
   that only knows a placeholder origin. The relay's address is a constant in the app (`src/remote/config.ts`), never read from storage or
