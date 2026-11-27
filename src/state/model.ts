@@ -1,7 +1,7 @@
 // The model of one box and the ways to change it: Sinko web/app.js load() (line 769), run() (line 855), putGroup (line 483), putClient
-// (line 488), flushDns (line 478) and writeState (line 831), with loadBoxInfo (line 497), which load() runs. Every later screen uses these.
+// (line 488) and writeState (line 831), with loadBoxInfo (line 497), which load() runs. Every later screen uses these.
 //
-// The page keeps all of it in globals (M, catalog, domainMap, boxInfo, busy, rulesDirty); here one BoxSession holds them for one box, and
+// The page keeps all of it in globals (M, catalog, domainMap, boxInfo, busy); here one BoxSession holds them for one box, and
 // what the page did with render() and toast() goes to subscribers (the `view` store) instead.
 import { ApiError, type Client } from '../api/client';
 import {
@@ -68,14 +68,11 @@ export interface BoxSession {
   run(fn: () => unknown, okMsg?: string | (() => string), key?: string): Promise<boolean>;
   putGroup(g: Group, enabled: boolean): Promise<void>;
   putClient(c: ClientRow, groups: number[]): Promise<void>;
-  flushDns(): Promise<void>;
   writeState(mutator: (st: SinkoState) => void): Promise<void>;
   /** The model as last loaded (app.js M). */
   model(): Model | null;
   /** app.js toast (line 433): a message for the parent (the `notice` of the view). */
   toast(text: string, error?: boolean): void;
-  /** A rule changed by a request of the caller's own: the next run() clears the DNS cache afterwards, as after putGroup and putClient. */
-  rulesChanged(): void;
 }
 
 export interface BoxSessionOptions {
@@ -102,9 +99,9 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
   let domainMap: Record<string, string> | null = null;
   let boxInfo: BoxInfo | null = null;
   let busy = false;
-  // Pi-hole keeps answers it learned before a block, so a rule change only reaches an app once that cache is cleared. Every rule change
-  // marks the box dirty; after the action, one quick resolver restart empties the cache (app.js line 475).
-  let rulesDirty = false;
+  // A rule change applies at once: Pi-hole reads its groups again after every change through its API and decides a block before it looks at
+  // what it remembers. Nothing is cleared or restarted afterwards (Sinko 3.3.2, web/app.js above putGroup): POST /api/action/restartdns
+  // restarts Pi-hole, and until it is back no device at home gets an answer (1.8 s on an Orange Pi Zero 3 with Sinko 3.3.3).
 
   /** app.js toast (line 433): the message stays 2.6 s, or 6 s when something went wrong, then the view has none. */
   function toast(text: string, error: boolean) {
@@ -183,23 +180,14 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
     return M;
   }
 
-  /** app.js flushDns (line 478). */
-  function flushDns(): Promise<void> {
-    if (!rulesDirty) return Promise.resolve();
-    rulesDirty = false;
-    return call('POST', '/api/action/restartdns').then(() => {}, () => { /* the rule change itself already worked */ });
-  }
-
   /** app.js putGroup (line 483): switch one group on or off (an app blocked, the internet off). */
   function putGroup(g: Group, enabled: boolean): Promise<void> {
-    rulesDirty = true;
     return call('PUT', '/api/groups/' + q(g.name), { body: { name: g.name, comment: g.comment || '', enabled: !!enabled } })
       .then(() => { g.enabled = !!enabled; });
   }
 
   /** app.js putClient (line 488): the groups of one client row. */
   function putClient(c: ClientRow, groups: number[]): Promise<void> {
-    rulesDirty = true;
     return call('PUT', '/api/clients/' + q(c.client), { body: { comment: c.comment || '', groups } }).then(() => {});
   }
 
@@ -224,7 +212,7 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
   }
 
   /**
-   * app.js run (line 855): one action at a time, a message when it worked or failed, the cache cleared, then the model again. The page drops
+   * app.js run (line 855): one action at a time, a message when it worked or failed, then the model again. The page drops
    * a tap that comes while an action runs; the screens here disable every control meanwhile (the view's `busy`), so none is dropped unseen.
    */
   function run(fn: () => unknown, okMsg?: string | (() => string), key?: string): Promise<boolean> {
@@ -238,11 +226,9 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
         if (err && err.status !== 401) toast(t('failed', { e: err.message || String(e) }), true);
       })
       .then(() => { patch({ outcome: { key: key || null, ok, at: now() } }); })
-      .then(flushDns)
       .then(() => { busy = false; patch({ busy: false, action: null }); return load().then(() => {}, () => {}); })
       .then(() => ok);
   }
 
-  return { view, load, run, putGroup, putClient, flushDns, writeState, model: () => M, toast: (text, error) => toast(text, !!error),
-    rulesChanged: () => { rulesDirty = true; } };
+  return { view, load, run, putGroup, putClient, writeState, model: () => M, toast: (text, error) => toast(text, !!error) };
 }

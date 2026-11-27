@@ -145,9 +145,6 @@ export function createControls(session: BoxSession, client: Client): Controls {
       return session.run(async () => {
         if (r.method === 'PUT') { await session.putClient(k.row, r.body.groups); return; }
         await client.call('DELETE', r.path);
-        // The page deletes the row with call() itself, so its run() clears no DNS cache afterwards. The app does, on purpose (as after
-        // adding a device): the device's answers cached while it was a child's would otherwise stay blocked for a while.
-        session.rulesChanged();
       }, t('deviceRemoved', { n: isolate(k.name) }), actionKey.remove(c));
     },
 

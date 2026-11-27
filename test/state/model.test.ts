@@ -1,4 +1,4 @@
-// The model (load, run, putGroup, putClient, flushDns, writeState) against the development box, and the box itself playing the
+// The model (load, run, putGroup, putClient, writeState) against the development box, and the box itself playing the
 // scheduler: timers, bedtime, update and restart requests, two-factor sign-in, devices and the client address.
 import assert from 'node:assert/strict';
 
@@ -77,8 +77,7 @@ test('children: added with kidGroupIds, paused with putClient, overridden by an 
   sent.length = 0;
   await session.run(() => session.putClient(k.row, k.row.groups.concat([m.groups[G.paused].id])), 'paused');
   assert.ok(sent.includes('PUT /api/clients/AA%3ABB%3ACC%3A00%3A00%3A01'));
-  assert.equal(sent.filter((s) => s === 'POST /api/action/restartdns').length, 1, 'the cache is cleared after the action');
-  assert.ok(sent.indexOf('POST /api/action/restartdns') > sent.indexOf('PUT /api/clients/AA%3ABB%3ACC%3A00%3A00%3A01'));
+  assert.ok(!sent.includes('POST /api/action/restartdns'), 'Pi-hole is never restarted after an action: every device at home would wait');
   assert.ok(sent.includes('GET /api/groups'), 'and the model is loaded again');
   assert.deepEqual(session.view.get().notice && session.view.get().notice!.text, 'paused');
   m = session.model()!;
@@ -89,7 +88,7 @@ test('children: added with kidGroupIds, paused with putClient, overridden by an 
   await call('DELETE', '/api/clients/' + encodeURIComponent('192.168.1.0/24'));
 });
 
-test('run(): one action at a time, a message for a failure, and no cache flush when nothing changed', async () => {
+test('run(): one action at a time, a message for a failure, and no restart', async () => {
   let ran = 0;
   let release: () => void = () => {};
   const first = session.run(() => new Promise<void>((r) => { ran++; release = r; }));
@@ -102,7 +101,7 @@ test('run(): one action at a time, a message for a failure, and no cache flush w
   sent.length = 0;
   await session.run(() => { throw new ApiError(500, 'database is locked'); });
   assert.deepEqual([session.view.get().notice?.text, session.view.get().notice?.error], ['That did not work: database is locked', true]);
-  assert.ok(!sent.includes('POST /api/action/restartdns'), 'no rule changed');
+  assert.ok(!sent.includes('POST /api/action/restartdns'));
 });
 
 test('putGroup and writeState: one group written, the state read-modified-written with what the scheduler wrote kept', async () => {
