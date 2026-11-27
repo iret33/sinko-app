@@ -2,21 +2,22 @@
 // and the scheduler on the box (bin/sinko). Both normalise it with the same rules, and a value one of them does not know is lost on
 // its next write. test/fixtures/state-cases.json (Sinko's tests/fixtures/state-cases.json) is the executable spec.
 //
-// Port of Sinko web/pb-core.js, "the shared state" (lines 386-511). Same behaviour, line by line.
+// Port of Sinko web/pb-core.js, "the shared state" (lines 386-516). Same behaviour, line by line.
 import type { Marker, PowerState, SinkoState, UpdateState } from './types';
 
 type Dict = Record<string, unknown>;
 
-// pb-core.js lines 391-397
+// pb-core.js lines 391-398
 const SEMVER_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const NOTES_RE = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/releases(\/tag\/[A-Za-z0-9_.+-]+)?$/;
 const UPDATE_STATUSES = ['idle', 'running', 'ok', 'failed'];
 const POWER_ACTIONS = ['reboot', 'poweroff'];
 const HHMM_RE = /^\d\d:\d\d$/;
+const TERMS_MAX = 9999;              // terms.agreed is a whole number from 0 to this; anything else reads as 0 (not agreed)
 // "Blank" for update.error: the same characters bin/sinko lists (neither language's own idea of whitespace decides).
 const BLANK_RE = /^[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*$/;
 
-/** pb-core.js defaultState (line 399). Every call returns a fresh copy. */
+/** pb-core.js defaultState (line 400). Every call returns a fresh copy. */
 export function defaultState(): SinkoState {
   return {
     v: 1, timer: null,
@@ -29,14 +30,15 @@ export function defaultState(): SinkoState {
     community: null,
     setup: { done: false },
     learn: { on: false },
+    terms: { agreed: 0 },
   };
 }
 
-// pb-core.js lines 414-416
+// pb-core.js lines 416-418
 export function isDict(x: unknown): x is Dict { return x !== null && typeof x === 'object' && !(x instanceof Array); }
 function isNum(x: unknown): x is number { return typeof x === 'number' && isFinite(x); }
 function isCount(x: unknown): x is number { return isNum(x) && x >= 0; }
-/** pb-core.js truthy (line 418): Python's bool(). The scheduler normalises with it, so an empty list or object is false there. */
+/** pb-core.js truthy (line 420): Python's bool(). The scheduler normalises with it, so an empty list or object is false there. */
 function truthy(x: unknown): boolean {
   if (x === null || x === undefined || x === false || x === 0 || x === '') return false;
   if (x instanceof Array) return x.length > 0;
@@ -44,9 +46,9 @@ function truthy(x: unknown): boolean {
   return true;
 }
 const ASTRAL = /[\uD800-\uDBFF][\uDC00-\uDFFF]/g;
-/** pb-core.js charLength (line 426): length in characters, not UTF-16 units (the scheduler counts characters). */
+/** pb-core.js charLength (line 428): length in characters, not UTF-16 units (the scheduler counts characters). */
 function charLength(s: string): number { return s.replace(ASTRAL, 'x').length; }
-/** pb-core.js charSlice (line 427). */
+/** pb-core.js charSlice (line 429). */
 function charSlice(s: string, n: number): string {
   if (charLength(s) <= n) return s;
   let out = '', count = 0, i = 0, c;
@@ -57,13 +59,13 @@ function charSlice(s: string, n: number): string {
   }
   return out;
 }
-/** pb-core.js nonce (line 438): a request marker (the time in ms) or a string of 1-40 characters. */
+/** pb-core.js nonce (line 440): a request marker (the time in ms) or a string of 1-40 characters. */
 function nonce(x: unknown): Marker {
   if (isNum(x) && x > 0) return x;
   if (typeof x === 'string' && x.length > 0 && charLength(x) <= 40) return x;
   return null;
 }
-/** pb-core.js parseUpdate (line 443). */
+/** pb-core.js parseUpdate (line 445). */
 function parseUpdate(raw: unknown): UpdateState {
   const out = defaultState().update;
   if (!isDict(raw)) return out;
@@ -84,7 +86,7 @@ function parseUpdate(raw: unknown): UpdateState {
   out.rolledBack = typeof raw.rolledBack === 'boolean' ? raw.rolledBack : null;
   return out;
 }
-/** pb-core.js parsePower (line 457). */
+/** pb-core.js parsePower (line 459). */
 function parsePower(raw: unknown): PowerState {
   const out = defaultState().power;
   if (isDict(raw) && POWER_ACTIONS.indexOf(raw.action as string) >= 0) {
@@ -93,10 +95,10 @@ function parsePower(raw: unknown): PowerState {
   }
   return out;
 }
-/** pb-core.js validHHMM (line 465). */
+/** pb-core.js validHHMM (line 467). */
 function validHHMM(x: unknown): x is string { return typeof x === 'string' && HHMM_RE.test(x) && +x.slice(0, 2) <= 23 && +x.slice(3) <= 59; }
 
-/** pb-core.js parseState (line 468): anything (the group description, "", garbage) -> a complete, valid state. Unknown keys are dropped. */
+/** pb-core.js parseState (line 470): anything (the group description, "", garbage) -> a complete, valid state. Unknown keys are dropped. */
 export function parseState(raw: unknown): SinkoState {
   const s = defaultState();
   let d: unknown = null;
@@ -129,11 +131,14 @@ export function parseState(raw: unknown): SinkoState {
   }
   if (isDict(dd.setup)) s.setup = { done: dd.setup.done === true };
   if (isDict(dd.learn)) s.learn = { on: dd.learn.on === true };
+  if (isDict(dd.terms) && isCount(dd.terms.agreed) && dd.terms.agreed % 1 === 0 && dd.terms.agreed <= TERMS_MAX) {
+    s.terms = { agreed: dd.terms.agreed || 0 };            // || 0: -0 is stored as 0, as the scheduler does
+  }
   return s;
 }
 
 /**
- * pb-core.js editState (line 506). One read-modify-write of the stored description: parse what is stored NOW (never a copy kept
+ * pb-core.js editState (line 511). One read-modify-write of the stored description: parse what is stored NOW (never a copy kept
  * earlier, the scheduler may have written since), let `mutate(state)` change only what this write is about, normalise again so nothing
  * the schema does not allow can be stored, and return { state, json }. Every field `mutate` does not touch survives.
  */

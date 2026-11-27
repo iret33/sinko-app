@@ -59,7 +59,7 @@ test('an empty or missing description gives the default state, and every call ge
   assert.equal(C.defaultState().update.auto, false);
 });
 
-test('a read-modify-write of one field keeps every other field the scheduler wrote', () => {
+test('a read-modify-write of one field keeps every other field the scheduler wrote, the terms of use among them (Sinko 3.2.1)', () => {
   const stored = JSON.stringify({
     v: 1, timer: { mode: 'block', until: 1800000500, snapshot: { services: { youtube: true, tiktok: false }, offline: true } },
     schedule: { enabled: true, start: '22:00', end: '06:30', days: [0, 1, 2, 3, 4] }, scheduleActive: true,
@@ -67,7 +67,7 @@ test('a read-modify-write of one field keeps every other field the scheduler wro
       notes: 'https://github.com/iret33/sinko/releases/tag/v3.1.0', checked: 1800000000, status: 'running', from: '3.0.0', to: '3.1.0',
       at: 1800000100, error: null, rolledBack: null },
     power: { request: null, action: null }, telemetry: { on: true }, community: { online: 1234, at: 1800000000 }, setup: { done: true },
-    learn: { on: true },
+    learn: { on: true }, terms: { agreed: 1 },
   });
   const st = C.parseState(stored);
   st.setup.done = false;                                   // the one thing this write edits

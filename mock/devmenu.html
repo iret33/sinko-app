@@ -39,6 +39,41 @@
       <button data-post="/__dev__/client" data-body='{"ip":null}'>As the mock says</button>
     </div>
     <div class="row"><button data-post="/__dev__/devices/add" data-body='{"hwaddr":"aa:bb:cc:00:00:44","ip":"192.168.1.44","name":"new-tablet","macVendor":"Lenovo"}'>Add a new tablet</button></div>
+    <div class="row"><label>The router (the setup list ticks it when a device other than this phone asked within 7 days)</label></div>
+    <div class="row">
+      <button data-post="/__dev__/devices/touch" data-body='{"ago":691200}'>Every device quiet for 8 days</button>
+      <button data-post="/__dev__/devices/touch" data-body='{"hwaddr":"aa:bb:cc:00:00:02"}'>ali-galaxy asked just now</button>
+    </div>
+    <div class="row"><label>A query (Check this device: in the query log at once, lastQuery later)</label></div>
+    <div class="row"><input id="queryIp" placeholder="192.168.1.22" size="13"><button id="sendQuery">Asks the box now</button><button id="sendQueryTouch">and lastQuery</button></div>
+  </section>
+  <section>
+    <h2>Live picture</h2>
+    <div class="row"><label>Queries (the mock filters nothing: the status is what Pi-hole would answer)</label></div>
+    <div class="row">
+      <button data-post="/__dev__/queries/add" data-body='{"ip":"192.168.1.21","domain":"www.youtube.com","status":"GRAVITY"}'>Sara-iPad: YouTube, stopped</button>
+      <button data-post="/__dev__/queries/add" data-body='{"ip":"192.168.1.21","domain":"logs.netflix.com","status":"GRAVITY"}'>Sara-iPad: a tracker, stopped</button>
+      <button data-post="/__dev__/queries/add" data-body='{"ip":"192.168.1.22","domain":"www.netflix.com","status":"FORWARDED"}'>ali-galaxy: Netflix, allowed</button>
+      <button data-post="/__dev__/queries/add" data-body='{"ip":"192.168.1.22","domain":"www.netflix.com","status":"CACHE"}'>ali-galaxy: Netflix, from memory</button>
+      <button data-post="/__dev__/queries/add" data-body='{"ip":"192.168.1.9","domain":"www.youtube.com","status":"FORWARDED"}'>A parent's phone: YouTube, allowed</button>
+    </div>
+    <div class="row"><label>Privacy level</label>
+      <button data-post="/__dev__/privacy" data-body='{"level":0}'>0 (shows everything)</button>
+      <button data-post="/__dev__/privacy" data-body='{"level":1}'>1 (domains hidden)</button>
+      <button data-post="/__dev__/privacy" data-body='{"level":2}'>2 (and clients)</button>
+      <button data-post="/__dev__/privacy" data-body='{"level":3}'>3 (no queries)</button>
+    </div>
+    <div class="row"><label>Blocking</label>
+      <button class="bad" data-post="/__dev__/blocking" data-body='{"blocking":"disabled"}'>Switched off</button>
+      <button data-post="/__dev__/blocking" data-body='{"blocking":null}'>As the mock says</button>
+    </div>
+  </section>
+  <section>
+    <h2>Terms of use</h2>
+    <div class="row">
+      <button data-post="/__dev__/terms" data-body='{"agreed":0}'>Not answered yet (asked at the next sign-in)</button>
+      <button data-post="/__dev__/terms" data-body='{"agreed":1}'>Agreed</button>
+    </div>
   </section>
   <section>
     <h2>Updates</h2>
@@ -76,11 +111,41 @@
     </div>
   </section>
   <section>
+    <h2>Away from home (the relay)</h2>
+    <div class="row"><label>The phone is</label>
+      <button data-post="/__dev__/away" data-body='{"on":false}'>at home</button>
+      <button class="bad" data-post="/__dev__/away" data-body='{"on":true}'>away: home stops answering</button>
+    </div>
+    <div class="row"><label>The box agent</label>
+      <button data-post="/__dev__/remote" data-body='{"forgetPhones":true}'>forgets every phone</button>
+    </div>
+  </section>
+  <section>
     <h2>Sign-in</h2>
     <div class="row"><label>Two-factor code</label><input id="totp" placeholder="123456" size="7"><button id="setTotp">On</button><button data-post="/__dev__/totp" data-body='{"code":null}'>Off</button></div>
     <div class="row">
       <button data-post="/__dev__/seats" data-body='{"full":true}'>Too many sessions</button>
       <button data-post="/__dev__/seats" data-body='{"full":false}'>Seats free</button>
+    </div>
+    <div class="row">
+      <button data-post="/__dev__/rate-limit" data-body='{"on":true}'>Too many wrong tries</button>
+      <button data-post="/__dev__/rate-limit" data-body='{"on":false}'>Tries allowed</button>
+    </div>
+    <div class="row"><label>Setup (open box)</label>
+      <button data-post="/__dev__/installed" data-body='{"done":false}'>not finished</button>
+      <button data-post="/__dev__/installed" data-body='{"done":true}'>finished</button>
+    </div>
+  </section>
+  <section>
+    <h2>box.json</h2>
+    <div class="row">
+      <button data-post="/__dev__/box-info" data-body='{"api":1,"boxId":"0123456789abcdef0123456789abcdef","hostname":"sinko"}'>Sinko 3.2 (api 1, boxId, hostname)</button>
+      <button data-post="/__dev__/box-info" data-body='{"api":null,"boxId":null,"hostname":null}'>Sinko 3.1 (none of them)</button>
+    </div>
+    <div class="row">
+      <button data-post="/__dev__/box-info" data-body='{"api":2}'>A newer contract (api 2)</button>
+      <button data-post="/__dev__/box-info" data-body='{"version":"3.0.4"}'>Version 3.0.4 (no learning)</button>
+      <button data-post="/__dev__/box-info" data-body='{"reset":true}'>As the mock says</button>
     </div>
   </section>
   <section>
@@ -95,6 +160,12 @@
       <button data-post="/__dev__/heartbeat" data-body='{"ageSec":1500}'>25 min late</button>
     </div>
     <div class="row"><button class="go" data-post="/__dev__/tick" data-body="{}">Run a scheduler pass now</button><button data-post="/__dev__/reset-counters" data-body="{}">Reset counters</button></div>
+    <div class="row"><label>Timer</label><button data-post="/__dev__/timer/end" data-body="{}">End the timer now</button></div>
+    <div class="row"><label>Bedtime</label>
+      <button data-post="/__dev__/bedtime" data-body='{"now":"on"}'>Start bedtime now</button>
+      <button data-post="/__dev__/bedtime" data-body='{"now":"off"}'>End bedtime now</button>
+      <button data-post="/__dev__/bedtime" data-body='{"now":"clock"}'>Follow the clock</button>
+    </div>
   </section>
   <section style="grid-column: 1 / -1">
     <h2>Status</h2>
@@ -122,6 +193,12 @@
     var v = document.getElementById('touchAddr').value.trim();
     post('/__dev__/devices/touch', JSON.stringify(v.indexOf(':') >= 0 && v.split(':').length === 6 ? { hwaddr: v } : { ip: v }));
   };
+  function sendQuery(touch) {
+    var ip = document.getElementById('queryIp').value.trim() || '192.168.1.22';
+    post('/__dev__/queries/add', JSON.stringify({ ip: ip, domain: 'www.example.com', touch: touch }));
+  }
+  document.getElementById('sendQuery').onclick = function () { sendQuery(false); };
+  document.getElementById('sendQueryTouch').onclick = function () { sendQuery(true); };
   document.getElementById('setLatest').onclick = function () { post('/__dev__/scheduler', JSON.stringify({ latest: document.getElementById('latest').value.trim() })); };
   document.getElementById('setTotp').onclick = function () { post('/__dev__/totp', JSON.stringify({ code: document.getElementById('totp').value.trim() })); };
   refresh(); setInterval(refresh, 3000);

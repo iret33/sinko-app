@@ -1,7 +1,7 @@
 // Sinko's Pi-hole groups and which of them a child's device must be in.
 //
-// Port of Sinko web/app.js: the config (lines 13-15), kidGroupIds (line 758; it read the page's global model M, here it takes the model
-// as an argument) and neededGroupIds (line 681; it read the page's global catalog, here it takes the catalog's services as an argument).
+// Port of Sinko web/app.js: the config (lines 13-15), kidGroupIds (line 820; it read the page's global model M, here it takes the model
+// as an argument) and neededGroupIds (line 743; it read the page's global catalog, here it takes the catalog's services as an argument).
 import type { CatalogService, Group } from './types';
 
 /** app.js G (line 13): Sinko's own groups. The pb- prefix is historical and must not be renamed (architecture.md, "Pieces"). */
@@ -11,11 +11,11 @@ export const SVC = 'pb-svc-';
 /** app.js DEFAULT_GROUP (line 15): Pi-hole's Default group. */
 export const DEFAULT_GROUP = 0;
 
-/** The groups by name, as load() builds them (app.js line 722). */
+/** The groups by name, as load() builds them (app.js line 784). */
 export type GroupsByName = Record<string, Group>;
 
 /**
- * app.js kidGroupIds (line 758): the groups a new child's device is put in. Default, pb-kids, pb-guard, pb-offline and every app's group.
+ * app.js kidGroupIds (line 820): the groups a new child's device is put in. Default, pb-kids, pb-guard, pb-offline and every app's group.
  * `model` is what load() returns: its groups by name and its services (each with the group of that app).
  */
 export function kidGroupIds(model: { groups: GroupsByName; services: { group: Group }[] }): number[] {
@@ -25,7 +25,7 @@ export function kidGroupIds(model: { groups: GroupsByName; services: { group: Gr
   return ids;
 }
 
-/** app.js neededGroupIds (line 681): the pb-* groups a child's row must have (not Default). `services` is services.json's list. */
+/** app.js neededGroupIds (line 743): the pb-* groups a child's row must have (not Default). `services` is services.json's list. */
 export function neededGroupIds(byName: GroupsByName, paused: boolean, services: CatalogService[]): number[] {
   const ids: number[] = [];
   ([G.kids, G.guard, G.offline] as string[]).concat(paused ? [G.paused] : []).forEach((n) => { if (byName[n]) ids.push(byName[n].id); });

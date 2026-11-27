@@ -1,0 +1,5 @@
+# Sinko's relay: TLS here, the relay on 127.0.0.1:8787. No access log (the relay keeps no addresses).
+relay.sayedho.me {
+	reverse_proxy 127.0.0.1:8787
+	header -Server
+}

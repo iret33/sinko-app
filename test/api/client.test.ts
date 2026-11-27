@@ -75,6 +75,28 @@ test('a multipart form is sent as it is, and the answer can be text or a file', 
   assert.equal(await file.blob.text(), 'PK\u0003\u0004zip');
 });
 
+test('a file can also come as bytes (Expo\'s fetch makes a Blob only through the native blob store)', async () => {
+  const box = fakeBox([{ body: 'PK\u0003\u0004zip', headers: { 'Content-Type': 'application/zip' } }, { status: 404 }]);
+  const file = await box.client.call<{ bytes: Uint8Array }>('GET', '/api/teleporter', { bytes: true });
+  assert.equal(box.seen[0].init.headers.Accept, 'application/zip, */*');
+  assert.ok(file.bytes instanceof Uint8Array);
+  assert.equal(new TextDecoder().decode(file.bytes), 'PK\u0003\u0004zip');
+  const e = await rejects(box.client.call('GET', '/api/teleporter', { bytes: true }));
+  assert.equal(e.status, 404, 'an error is still an error');
+});
+
+test('a 401 for a request that went without a session ends nothing and signs in again for nobody', async () => {
+  let renewals = 0;
+  const box = fakeBox([{ status: 401 }, { status: 401 }]);
+  const client = createClient({ baseUrl: () => 'http://192.168.1.50', sid: () => '', fetch: (async () => new Response('{}', { status: 401 })) as typeof fetch,
+    renewSession: async () => { renewals++; return true; }, onSessionEnded: () => { renewals += 100; } });
+  await rejects(client.call('GET', '/api/groups'));
+  assert.equal(renewals, 0);
+  box.setSid('');
+  await rejects(box.client.call('GET', '/api/groups'));
+  assert.equal(box.ended(), 0);
+});
+
 test('errors keep the status and the parsed answer; 401 signs out unless quiet401', async () => {
   const session401 = JSON.stringify({ session: { valid: false, totp: true, sid: null, csrf: null, validity: -1, message: 'password incorrect' } });
   const box = fakeBox([

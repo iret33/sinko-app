@@ -1,7 +1,7 @@
 // npm run sync-strings: copies the parent page's words (English and Arabic) from Sinko into src/i18n/sinko-strings.json.
 //
 // Sinko keeps them as object literals: STR, LIVE_STR and FIRST_STR in web/app.js, BOX_STR in web/pb-box.js. The page merges them in that
-// order (app.js lines 283-332), and so does this. The literals are read with TypeScript's parser and converted value by value; nothing in
+// order (app.js lines 283-352), and so does this. The literals are read with TypeScript's parser and converted value by value; nothing in
 // Sinko is run. Anything that is not a plain string, number, array or object stops the copy.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

@@ -33,9 +33,21 @@ yarn-error.*
 # local env files
 .env*.local
 
+# the stores' keys live outside the repo (RELEASING.md), and so do the builds
+*service-account*.json
+.asc/
+*.ipa
+*.aab
+*.apk
+
 # typescript
 *.tsbuildinfo
 
 # generated native folders
 /ios
 /android
+
+# build output of the app's own native modules (modules/*)
+modules/*/android/build/
+modules/*/android/.gradle/
+modules/*/android/.cxx/

@@ -1,0 +1,128 @@
+# The store's screenshots, through "Try without a box" (the demo box: no network, the same family every time). Run by
+# scripts/screenshots.mts, which passes the language, the words to tap in it and where to save (OUT), for each device in turn.
+# Its checkpoints are controls (buttons): Android shows Maestro the test ids of controls, not of plain views.
+appId: bh.ioai.sinko
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    stopApp: true
+# iOS asks for the local network as the find screen starts looking; the demo does not need it.
+- tapOn:
+    text: "Allow"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "language"
+    timeout: 45000
+# Arabic: the find screen's language link, then the app's question before it starts again in Arabic.
+- runFlow:
+    when:
+      true: ${LANG == 'ar'}
+    commands:
+      - tapOn:
+          id: "language"
+      - tapOn: "${LANG_GO}"
+      # The English screen stays up for a moment while the app starts again: wait for the Arabic one, whose link offers English.
+      - extendedWaitUntil:
+          visible:
+            id: "language"
+            text: "English"
+          timeout: 30000
+      - waitForAnimationToEnd:
+          timeout: 2000
+# The find screen keeps changing while it looks for a box (a card for typing an address comes in above the link, then Look again), so a
+# tap can land where the link was a moment ago: tap again until the demo opens.
+- retry:
+    maxRetries: 4
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "try-demo"
+          direction: DOWN
+      - waitForAnimationToEnd:
+          timeout: 2000
+      - tapOn:
+          id: "try-demo"
+      - extendedWaitUntil:
+          visible:
+            id: "hero-button"
+          timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: ${OUT}/1-home
+# Bedtime, from Home, before any other tab. iOS taps its card; on Android the slow emulator does not always find the card at the foot of
+# the page, so it opens the same screen by the app's own link.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "bedtime-card"
+          direction: DOWN
+          visibilityPercentage: 60
+          timeout: 30000
+      - waitForAnimationToEnd:
+          timeout: 2000
+      - tapOn:
+          id: "bedtime-card"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - openLink: sinko://home/bedtime
+- extendedWaitUntil:
+    visible:
+      id: "bed-save"
+    timeout: 10000
+- takeScreenshot: ${OUT}/5-bedtime
+- tapOn: "${TAB_APPS}"
+- extendedWaitUntil:
+    visible:
+      id: "svc-tiktok"
+    timeout: 10000
+- takeScreenshot: ${OUT}/2-apps
+# Activity. The live board's packets never stop moving, and on the emulator each look Maestro takes at the screen (its view hierarchy, for a
+# tap or a checkpoint) waits for them to stop, for minutes, until it gives up: Android opens Activity, and then Devices, by the app's own
+# links, and takes the picture of Activity after a few seconds without looking.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "${TAB_ACTIVITY}"
+      - extendedWaitUntil:
+          visible:
+            id: "live-head-pill"
+          timeout: 15000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - openLink: sinko://activity
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${OUT}/3-activity
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "${TAB_DEVICES}"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - openLink: sinko://devices
+- extendedWaitUntil:
+    visible:
+      id: "pause-aa:bb:cc:00:00:01"
+    timeout: 15000
+- takeScreenshot: ${OUT}/4-devices
+- tapOn: "${TAB_BOX}"
+- extendedWaitUntil:
+    visible:
+      id: "check-again"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: ${OUT}/6-my-box

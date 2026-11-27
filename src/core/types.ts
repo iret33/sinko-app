@@ -104,6 +104,8 @@ export interface SinkoState {
   community: { online: number; at: number } | null;
   setup: { done: boolean };
   learn: { on: boolean };
+  /** The version of the terms of use the parent agreed to (0: not yet). Sinko 3.2.1. */
+  terms: { agreed: number };
 }
 
 /** A rule the box learned (PBCore.learnedRules). */

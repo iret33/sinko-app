@@ -2,7 +2,14 @@
 // switches the internet off and on) and the request protocol of docs/maintainers/architecture.md (update, check, restart, shut down), with
 // outcomes picked from the dev menu. Modelled on SchedulerSim in tests/mock_pihole.py and on bin/sinko, NOT on the app's own code, so a
 // mistake in the app is not copied into the mock that tests it.
-import type { Admin } from './upstream.mts';
+//
+// A plain .ts file with no Node imports, so the app's demo box (src/demo/box.ts) plays the scheduler with this same code, in memory; Node
+// runs it as an ES module (mock/package.json).
+
+/** Where the scheduler reads and writes the box: the proxy's admin session at the mock (upstream.mts Admin), or the demo box itself. */
+export interface Caller {
+  call(method: string, path: string, body?: unknown): Promise<unknown>;
+}
 
 type Dict = Record<string, unknown>;
 type Group = { id: number; name: string; enabled: boolean; comment: string | null };
@@ -26,6 +33,11 @@ export interface SchedulerConfig {
     outageSeconds: number;
   };
   check: { offline: boolean; seconds: number };
+  /**
+   * Whether it is bedtime: as the box's wall clock and the stored schedule say (clock), or as if the clock were inside the bedtime window
+   * (on) or outside it (off), whatever the schedule. The dev menu's "Start bedtime now" and "End bedtime now".
+   */
+  bedtime: 'clock' | 'on' | 'off';
   power: {
     /** act | ignore (the request is never picked up: the page says the box did not react). */
     outcome: 'act' | 'ignore';
@@ -40,6 +52,7 @@ export function defaultConfig(): SchedulerConfig {
     pickupSeconds: 1, tickSeconds: 5, latest: null, notes: null,
     update: { outcome: 'ok', rolledBack: true, error: 'The download did not match its checksum.', runSeconds: 4, outageSeconds: 0 },
     check: { offline: false, seconds: 1 },
+    bedtime: 'clock',
     power: { outcome: 'act', restartSeconds: 25, endSessions: false },
   };
 }
@@ -92,7 +105,7 @@ export function inSchedule(sched: unknown, day: number, minute: number): boolean
 }
 
 export class Scheduler {
-  admin: Admin;
+  admin: Caller;
   box: Box;
   config: SchedulerConfig;
   services: string[] = [];
@@ -102,7 +115,7 @@ export class Scheduler {
   private ticker: ReturnType<typeof setInterval> | null = null;
   private busy: Promise<void> = Promise.resolve();
 
-  constructor(admin: Admin, box: Box, config: SchedulerConfig) { this.admin = admin; this.box = box; this.config = config; }
+  constructor(admin: Caller, box: Box, config: SchedulerConfig) { this.admin = admin; this.box = box; this.config = config; }
 
   note(what: string): void {
     this.log.push({ at: Math.round(this.box.now()), what });
@@ -251,6 +264,19 @@ export class Scheduler {
     if (changed) await this.admin.call('POST', '/api/action/restartdns');
   }
 
+  /** The dev menu's "End the timer now": the stored timer's time is up (as if it had run out), then a pass ends it as the box does. */
+  async endTimer(): Promise<boolean> {
+    let had = false;
+    await this.serial(() => this.editState((st) => {
+      const tm = asTimer(st.timer);
+      if (!tm || !isDict(st.timer)) return;
+      had = true;
+      st.timer.until = Math.floor(this.box.now()) - 1;
+    }));
+    if (had) await this.tick();
+    return had;
+  }
+
   /** bin/sinko Controller.tick: one pass over bedtime and the timer. */
   tick(): Promise<void> {
     return this.serial(async () => {
@@ -261,7 +287,7 @@ export class Scheduler {
       const blocked: Record<string, boolean> = {};
       for (const id of this.services) blocked[id] = !!(groups['pb-svc-' + id] && groups['pb-svc-' + id].enabled);
       const epoch = this.box.now(), { day, minute } = this.wall();
-      const window = inSchedule(st.schedule, day, minute);
+      const window = this.config.bedtime === 'clock' ? inSchedule(st.schedule, day, minute) : this.config.bedtime === 'on';
       let timer = asTimer(st.timer);
       const timerSeen = stable(timer);
       let scheduleActive = truthy(st.scheduleActive);

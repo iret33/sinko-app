@@ -1,0 +1,9 @@
+{
+  "//": "Sinko's relay (relay/server.mts): what the VPS installs. Plain Node 22.18 or newer runs the TypeScript itself.",
+  "name": "sinko-relay",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": { "start": "node server.mts" },
+  "dependencies": { "ws": "8.23.0" }
+}

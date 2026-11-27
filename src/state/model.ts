@@ -1,5 +1,5 @@
-// The model of one box and the ways to change it: Sinko web/app.js load() (line 707), run() (line 793), putGroup (line 463), putClient
-// (line 468), flushDns (line 458) and writeState (line 769), with loadBoxInfo (line 477), which load() runs. Every later screen uses these.
+// The model of one box and the ways to change it: Sinko web/app.js load() (line 769), run() (line 855), putGroup (line 483), putClient
+// (line 488), flushDns (line 478) and writeState (line 831), with loadBoxInfo (line 497), which load() runs. Every later screen uses these.
 //
 // The page keeps all of it in globals (M, catalog, domainMap, boxInfo, busy, rulesDirty); here one BoxSession holds them for one box, and
 // what the page did with render() and toast() goes to subscribers (the `view` store) instead.
@@ -10,6 +10,7 @@ import {
   type SinkoState,
 } from '../core';
 import { t } from '../i18n';
+import { stateWritable } from './compat';
 import { createStore, type Store } from './store';
 
 /** One app on the box: its catalog entry, its Pi-hole group, and whether children are kept from it now. */
@@ -17,7 +18,7 @@ export interface ServiceEntry { meta: CatalogService; group: Group; blocked: boo
 /** One child's device: its client row, the name to show, whether it is paused, its network-table entry and the rows that override it. */
 export interface Kid { row: ClientRow; name: string; paused: boolean; dev: Device | null; shadow: ClientRow[] }
 
-/** app.js M (line 744). */
+/** app.js M (line 806). */
 export interface Model {
   groups: GroupsByName;
   services: ServiceEntry[];
@@ -31,15 +32,22 @@ export interface Model {
   learned: LearnedRule[];
 }
 
-/** A message the page would show as a toast. */
+/** A message the page would show as a toast. The view has it for as long as the page shows it. */
 export interface Notice { text: string; error: boolean; at: number }
+
+/** How an action of run() ended: `key` as it was given, `at` phone time (ms). */
+export interface Outcome { key: string | null; ok: boolean; at: number }
 
 /** What the screens read. A new object whenever anything in it changes. */
 export interface BoxView {
   model: Model | null;
-  /** The page's banner: "Setup is not finished on this box" when Sinko's groups are missing (app.js line 725). */
+  /** The page's banner: "Setup is not finished on this box" when Sinko's groups are missing (app.js line 787). */
   banner: string;
   busy: boolean;
+  /** The control the running action was started from (run's `key`), so the screen shows its progress there; null when none says. */
+  action: string | null;
+  /** How the last action ended, when it ended (before the cache is cleared and the model loaded again): the screens' haptic. */
+  outcome: Outcome | null;
   catalog: Catalog | null;
   /** pb/domains.json: domain -> app id, for the live picture. */
   domainMap: Record<string, string> | null;
@@ -53,13 +61,21 @@ export interface BoxView {
 export interface BoxSession {
   view: Store<BoxView>;
   load(): Promise<Model | null>;
-  run(fn: () => unknown, okMsg?: string | (() => string)): Promise<void>;
+  /**
+   * One action at a time (app.js run). `key` names the control it was started from (the view's `action` while it runs). Resolves true when
+   * `fn` worked, false when it failed or another action was running.
+   */
+  run(fn: () => unknown, okMsg?: string | (() => string), key?: string): Promise<boolean>;
   putGroup(g: Group, enabled: boolean): Promise<void>;
   putClient(c: ClientRow, groups: number[]): Promise<void>;
   flushDns(): Promise<void>;
   writeState(mutator: (st: SinkoState) => void): Promise<void>;
   /** The model as last loaded (app.js M). */
   model(): Model | null;
+  /** app.js toast (line 433): a message for the parent (the `notice` of the view). */
+  toast(text: string, error?: boolean): void;
+  /** A rule changed by a request of the caller's own: the next run() clears the DNS cache afterwards, as after putGroup and putClient. */
+  rulesChanged(): void;
 }
 
 export interface BoxSessionOptions {
@@ -68,14 +84,17 @@ export interface BoxSessionOptions {
   now?: () => number;
 }
 
-/** app.js q (line 454). */
+/** How long app.js toast (line 439) shows a message (ms). */
+export const TOAST_MS = 2600, TOAST_ERROR_MS = 6000;
+
+/** app.js q (line 474). */
 function q(s: string): string { return encodeURIComponent(s); }
 
 export function createBoxSession(client: Client, options?: BoxSessionOptions): BoxSession {
   const opts = options || {};
   const now = opts.now || Date.now;
   const call = client.call;
-  const view = createStore<BoxView>({ model: null, banner: '', busy: false, catalog: null, domainMap: null, boxInfo: null, notice: null, loadedAt: 0 });
+  const view = createStore<BoxView>({ model: null, banner: '', busy: false, action: null, outcome: null, catalog: null, domainMap: null, boxInfo: null, notice: null, loadedAt: 0 });
   const patch = (p: Partial<BoxView>) => view.update((v) => ({ ...v, ...p }));
   // The page's globals.
   let M: Model | null = null;
@@ -84,13 +103,20 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
   let boxInfo: BoxInfo | null = null;
   let busy = false;
   // Pi-hole keeps answers it learned before a block, so a rule change only reaches an app once that cache is cleared. Every rule change
-  // marks the box dirty; after the action, one quick resolver restart empties the cache (app.js line 455).
+  // marks the box dirty; after the action, one quick resolver restart empties the cache (app.js line 475).
   let rulesDirty = false;
 
-  function toast(text: string, error: boolean) { patch({ notice: { text, error, at: now() } }); }
+  /** app.js toast (line 433): the message stays 2.6 s, or 6 s when something went wrong, then the view has none. */
+  function toast(text: string, error: boolean) {
+    const notice = { text, error, at: now() };
+    patch({ notice });
+    const timer = setTimeout(() => { if (view.get().notice === notice) patch({ notice: null }); }, error ? TOAST_ERROR_MS : TOAST_MS);
+    const t0 = timer as unknown as { unref?: () => void };
+    if (typeof t0 === 'object' && t0 && t0.unref) t0.unref();          // Node (the tests): a message never keeps the process alive
+  }
 
   /**
-   * app.js loadBoxInfo (line 477). /pb/box.json, read without signing in. An older box has no such file and every feature that needs it
+   * app.js loadBoxInfo (line 497). /pb/box.json, read without signing in. An older box has no such file and every feature that needs it
    * stays off. No answer at all keeps what was known; a file that is not what it should be counts as no file.
    */
   function loadBoxInfo(): Promise<BoxInfo | null> {
@@ -99,7 +125,7 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
       .then((j) => { if (j !== undefined) boxInfo = parseBoxInfo(j); return boxInfo; }, () => { boxInfo = null; return null; });
   }
 
-  /** app.js load (line 707): the same eight requests in parallel, the same model. */
+  /** app.js load (line 769): the same eight requests in parallel, the same model. */
   async function load(): Promise<Model | null> {
     type Groups = { groups?: Group[] };
     type Clients = { clients?: ClientRow[] };
@@ -124,7 +150,7 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
     const ok = [G.kids, G.offline, G.paused, G.state].every((n) => byName[n]);
     if (!ok) {
       M = null;
-      patch({ model: null, banner: t('notInstalled'), catalog, domainMap, boxInfo });
+      patch({ model: null, banner: t('waitBody'), catalog, domainMap, boxInfo });
       return null;
     }
     const cat = catalog;
@@ -157,31 +183,33 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
     return M;
   }
 
-  /** app.js flushDns (line 458). */
+  /** app.js flushDns (line 478). */
   function flushDns(): Promise<void> {
     if (!rulesDirty) return Promise.resolve();
     rulesDirty = false;
     return call('POST', '/api/action/restartdns').then(() => {}, () => { /* the rule change itself already worked */ });
   }
 
-  /** app.js putGroup (line 463): switch one group on or off (an app blocked, the internet off). */
+  /** app.js putGroup (line 483): switch one group on or off (an app blocked, the internet off). */
   function putGroup(g: Group, enabled: boolean): Promise<void> {
     rulesDirty = true;
     return call('PUT', '/api/groups/' + q(g.name), { body: { name: g.name, comment: g.comment || '', enabled: !!enabled } })
       .then(() => { g.enabled = !!enabled; });
   }
 
-  /** app.js putClient (line 468): the groups of one client row. */
+  /** app.js putClient (line 488): the groups of one client row. */
   function putClient(c: ClientRow, groups: number[]): Promise<void> {
     rulesDirty = true;
     return call('PUT', '/api/clients/' + q(c.client), { body: { comment: c.comment || '', groups } }).then(() => {});
   }
 
   /**
-   * app.js writeState (line 769). Re-read first so a change the scheduler just made is never overwritten; editState keeps every field the
+   * app.js writeState (line 831). Re-read first so a change the scheduler just made is never overwritten; editState keeps every field the
    * mutator does not touch, including the ones only the scheduler writes.
    */
   function writeState(mutator: (st: SinkoState) => void): Promise<void> {
+    // A box with a newer contract (box.json's api): writing back what this app can read would drop the keys it does not know (compat.ts).
+    if (!stateWritable(boxInfo)) return Promise.reject(new Error(t('appUpdateNeeded')));
     return call<{ groups?: Group[] }>('GET', '/api/groups/' + q(G.state)).then((j) => {
       const g = (j.groups || [])[0] || (M as Model).groups[G.state];
       const next = editState(g.comment, mutator);
@@ -195,19 +223,26 @@ export function createBoxSession(client: Client, options?: BoxSessionOptions): B
     });
   }
 
-  /** app.js run (line 793): one action at a time, a message when it worked or failed, the cache cleared, then the model again. */
-  function run(fn: () => unknown, okMsg?: string | (() => string)): Promise<void> {
-    if (busy) return Promise.resolve();
-    busy = true; patch({ busy: true });
+  /**
+   * app.js run (line 855): one action at a time, a message when it worked or failed, the cache cleared, then the model again. The page drops
+   * a tap that comes while an action runs; the screens here disable every control meanwhile (the view's `busy`), so none is dropped unseen.
+   */
+  function run(fn: () => unknown, okMsg?: string | (() => string), key?: string): Promise<boolean> {
+    if (busy) return Promise.resolve(false);
+    busy = true; patch({ busy: true, action: key || null });
+    let ok = false;
     return Promise.resolve().then(fn)
-      .then(() => { if (okMsg) toast(typeof okMsg === 'function' ? okMsg() : okMsg, false); })
+      .then(() => { ok = true; if (okMsg) toast(typeof okMsg === 'function' ? okMsg() : okMsg, false); })
       .catch((e: unknown) => {
         const err = e as { status?: number; message?: string } | null | undefined;
         if (err && err.status !== 401) toast(t('failed', { e: err.message || String(e) }), true);
       })
+      .then(() => { patch({ outcome: { key: key || null, ok, at: now() } }); })
       .then(flushDns)
-      .then(() => { busy = false; patch({ busy: false }); return load().then(() => {}, () => {}); });
+      .then(() => { busy = false; patch({ busy: false, action: null }); return load().then(() => {}, () => {}); })
+      .then(() => ok);
   }
 
-  return { view, load, run, putGroup, putClient, flushDns, writeState, model: () => M };
+  return { view, load, run, putGroup, putClient, flushDns, writeState, model: () => M, toast: (text, error) => toast(text, !!error),
+    rulesChanged: () => { rulesDirty = true; } };
 }
