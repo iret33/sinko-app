@@ -16,7 +16,7 @@
         "tinted": "./assets/icon-tinted.png"
       },
       "config": {
-        "usesNonExemptEncryption": false
+        "usesNonExemptEncryption": true
       },
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "Sinko finds the Sinko box on your home Wi‑Fi and talks to it there, to show and change your family’s rules.",
