@@ -318,7 +318,7 @@ export function createConnection(deps: ConnectionDeps): Connection {
     return info;
   }
 
-  /** GET /pb/box.json through `doFetch` within `ms`: the box's box.json, or null when nothing (or another box) answered. */
+  /** GET /pb/box.json through `doFetch` within `ms`: true when this box answered (not nothing, not something else). */
   async function probe(doFetch: typeof fetch, url: string, ms: number, box: Box): Promise<boolean> {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), ms);
@@ -328,8 +328,11 @@ export function createConnection(deps: ConnectionDeps): Connection {
         credentials: 'omit', cache: 'no-store', signal: abort.signal,
       });
       if (!r.ok) return false;
+      // Only a Sinko box.json counts, and when this box's number is known, only this box's: on another Wi-Fi the same address can be a
+      // stranger's device, which must not be taken for home (the session would go to it).
       const info = parseBoxInfo(JSON.parse(await r.text()));
-      return !(info && info.boxId && box.boxId && info.boxId !== box.boxId);      // something else at that address is not the box
+      if (!info) return false;
+      return !(box.boxId && info.boxId !== box.boxId);
     } catch {
       return false;
     } finally {

@@ -48,3 +48,15 @@ needed to serve the request).
 > * **إيقافه.** *أوقفه لهذا الهاتف* يطلب من الصندوق أن ينسى هذا الهاتف ويحذف مفتاح الهاتف. ومن صفحة الصندوق نفسها يمكنك إزالة أي هاتف.
 
 **«ما تقوله بطاقات الخصوصية في المتاجر»:** تبقى «لا تُجمع بيانات»، بعد التحقق من تعريفات Apple وGoogle قبل النشر.
+
+## The stores' texts that change with it
+
+Each of these says "home network only" today; all of them change in the release that ships *Reach from away* (both languages):
+
+| File (and `store/metadata/version/<v>/` for App Store Connect) | Today | Becomes |
+|---|---|---|
+| `app-store/*/description.txt`, `google-play/*/full_description.txt`, line 3 | "With the app, on your home Wi‑Fi, you can:" / «بالتطبيق، وأنت على شبكة الواي فاي في بيتك، تستطيع أن:» | "With the app, at home or away, you can:" / «بالتطبيق، في البيت أو خارجه، تستطيع أن:» |
+| same files, line 18 | "The app talks only to your box, on your home network. There is no account, no cloud service of ours, …" | "The app talks to your box on your home network, or, if you switch it on, from away through Sinko's relay, which passes along messages only your phone and your box can read. There is no account, no advertising and no tracking, and the app collects no data. …" (Arabic to match) |
+| `google-play/*/short_description.txt` | "… on your Wi‑Fi." / «… على شبكة بيتك.» | "… at home or away." / «… في البيت أو خارجه.» |
+| `app-store/review_notes.txt`, line 13 | "… so ITSAppUsesNonExemptEncryption is NO." | Rewrite: the app now encrypts with its own standard cryptography (Noise: X25519, ChaCha20‑Poly1305, SHA‑256). Decide the export answer first (likely the mass‑market exemption), and give the reviewers a way to see remote access (the demo has none). |
+| `app.json` `ios.config.usesNonExemptEncryption` | `false` | Per that decision. |

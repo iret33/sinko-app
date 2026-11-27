@@ -63,9 +63,12 @@ answer   { "v": 1, "s": 200, "h": { "date": "...", "content-type": "..." }, "b":
 
 The answer carries the box's own `Date`, so the app's box clock (`BoxClock`) works away as at home. No `Set-Cookie` crosses the tunnel.
 
-**Frames.** The first byte says what follows: `0x01` a Noise message, `0x02` a clear error from the agent as JSON: `{ "e": "stale",
-"now": <box s> }` (the time was off: the app corrects its clock and tries once more), `{ "e": "unknown" }` (this phone is not paired:
-the app forgets the pairing), `{ "e": "busy" }`. Clear errors are not authenticated; they can only make a request fail.
+**Frames.** The first byte says what follows: `0x01` a Noise message, `0x02` a clear error from the agent as JSON (`{ "e": "damaged" }`
+when it could not read message 1, `{ "e": "busy" }`). Clear errors are not authenticated, so the app takes them only as "this request
+failed". What changes the app's state is said inside message 2, where only the box can have written it: `{ "v": 1, "e": "stale", "now":
+<box s> }` (the time was off or the message was played before: the app corrects its clock and tries once more) and `{ "v": 1, "e":
+"unknown" }` (this phone is not paired any more: the app forgets the pairing). The relay can drop requests, but it cannot unpair a
+phone or move its clock.
 
 **Replay.** The box accepts `ts` within ±300 s of its own clock and remembers every message-1 ephemeral key for 600 s, refusing a repeat.
 So a recorded "internet off" cannot be played again later.

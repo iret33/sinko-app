@@ -40,6 +40,20 @@ test('a message for another box, a changed byte or another box\'s answer is refu
   assert.throws(() => r.reply(utf8('again')));
 });
 
+test('UTF-8 by hand (no TextDecoder) reads what TextDecoder reads', () => {
+  const saved = globalThis.TextDecoder;
+  const text = 'Sinko سينكو 🙂 é';
+  const bytes = utf8(text);
+  try {
+    (globalThis as { TextDecoder?: unknown }).TextDecoder = undefined;
+    assert.equal(fromUtf8(bytes), text);
+    assert.equal(fromUtf8(Uint8Array.of(0x61, 0xff, 0x62)), 'a\ufffdb');
+    assert.equal(fromUtf8(Uint8Array.of(0xe2, 0x82)), '\ufffd\ufffd');
+  } finally {
+    globalThis.TextDecoder = saved;
+  }
+});
+
 test('base64, hex, frames and the envelopes', () => {
   for (const n of [0, 1, 2, 3, 4, 31, 32, 100]) {
     const b = random(n);
@@ -49,7 +63,7 @@ test('base64, hex, frames and the envelopes', () => {
   }
   assert.throws(() => fromBase64('abc'));
   assert.equal(routeFor(new Uint8Array(32)), createHash('sha256').update(Buffer.alloc(32)).digest('hex').slice(0, 32));
-  assert.deepEqual(parseFrame(errorFrame({ e: 'stale', now: 5 })), { kind: 'error', error: { e: 'stale', now: 5 } });
+  assert.deepEqual(parseFrame(errorFrame({ e: 'busy' })), { kind: 'error', error: { e: 'busy' } });
   assert.equal(parseFrame(noiseFrame(Uint8Array.of(9)))!.kind, 'noise');
   assert.equal(parseFrame(Uint8Array.of(3, 1)), null);
   assert.equal(parseFrame(new Uint8Array(0)), null);

@@ -8,7 +8,7 @@
 import { HostRefused, type HostGuard } from '../api/hosts';
 import { MAX_REQUEST_BYTES } from './config';
 import {
-  encodeJson, fromBase64, initiate, noiseFrame, parseAnswer, parseFrame, REQUEST_HEADERS, ROUTE_RE, toBase64, utf8,
+  encodeJson, fromBase64, fromUtf8, initiate, noiseFrame, parseFrame, parseReply, REQUEST_HEADERS, ROUTE_RE, toBase64, utf8,
   type KeyPair, type Random, type RemoteRequest,
 } from './noise';
 
@@ -61,7 +61,7 @@ function answerResponse(status: number, headers: Record<string, string>, body: U
     status,
     ok: status >= 200 && status < 300,
     headers: { get: (name: string) => (Object.prototype.hasOwnProperty.call(lower, name.toLowerCase()) ? lower[name.toLowerCase()] : null) },
-    text: async () => new TextDecoder().decode(body),
+    text: async () => fromUtf8(body),
     arrayBuffer: async () => copy(),
     blob: async () => new Blob([copy()], { type: lower['content-type'] || '' }),
   };
@@ -99,15 +99,19 @@ export function createRelayTransport(deps: RelayDeps): RelayTransport {
     if (!r.ok) throw new RelayError('refused', 'relay: HTTP ' + r.status);
     const got = parseFrame(new Uint8Array(await r.arrayBuffer()));
     if (!got) throw new RelayError('damaged');
-    if (got.kind === 'error') {
-      const e = got.error;
-      if (e.e === 'stale' && typeof e.now === 'number' && isFinite(e.now)) { deps.noteBoxNow(e.now); return 'stale'; }
-      if (e.e === 'unknown') { if (deps.onUnknown) deps.onUnknown(); throw new RelayError('unknown'); }
-      throw new RelayError(e.e === 'busy' ? 'busy' : 'refused');
+    // A clear error is not authenticated (the relay could have written it): the request failed, and nothing else changes.
+    if (got.kind === 'error') throw new RelayError(got.error.e === 'busy' ? 'busy' : 'refused');
+    let reply;
+    try { reply = parseReply(hs.finish(got.message)); } catch { reply = null; }
+    if (!reply) throw new RelayError('damaged');              // not made by this box for this request: nothing of it is used
+    if ('refusal' in reply) {
+      // The box itself says so (message 2 is authenticated): only then is the clock corrected or the pairing forgotten.
+      const r = reply.refusal;
+      if (r.e === 'stale' && typeof r.now === 'number') { deps.noteBoxNow(r.now); return 'stale'; }
+      if (r.e === 'unknown' && deps.onUnknown) deps.onUnknown();
+      throw new RelayError(r.e === 'unknown' ? 'unknown' : 'stale');
     }
-    let answer;
-    try { answer = parseAnswer(hs.finish(got.message)); } catch { answer = null; }
-    if (!answer) throw new RelayError('damaged');             // not made by this box for this request: nothing of it is used
+    const answer = reply.answer;
     return answerResponse(answer.s, answer.h, answer.b ? fromBase64(answer.b) : new Uint8Array(0));
   }
 

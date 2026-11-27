@@ -38,9 +38,12 @@ number (`api`) does not change: this is box.json, not pb-state.
 `{ "route": ..., "secret": ... }` first, reconnects with backoff (5 s doubling to 5 minutes, with jitter). For every binary frame
 `[16-byte id][0x01 | Noise message 1]`:
 
-1. Run the responder side of `Noise_IK_25519_ChaChaPoly_SHA256` (prologue `sinko-remote/1`). Unknown phone key → `[id][0x02]{"e":"unknown"}`.
-2. Parse the request JSON (`v`, `ts`, `m`, `p`, `h`, `b`). `|ts - now| > 300` → `[id][0x02]{"e":"stale","now":<now>}`. Message 1's
-   ephemeral key seen in the last 600 s → `{"e":"stale","now":...}` too (a replay).
+1. Run the responder side of `Noise_IK_25519_ChaChaPoly_SHA256` (prologue `sinko-remote/1`). Message 1 does not decrypt →
+   `[id][0x02]{"e":"damaged"}` (clear: nothing better is possible). From here on every refusal goes **inside message 2**, so the phone
+   knows the box said it: unknown phone key → `[id][0x01 | message 2 of {"v":1,"e":"unknown"}]`.
+2. Parse the request JSON (`v`, `ts`, `m`, `p`, `h`, `b`). `|ts - now| > 300`, or message 1's ephemeral key seen in the last 600 s (a
+   replay) → message 2 of `{"v":1,"e":"stale","now":<now>}`. (The app ignores `unknown` or `stale` in a clear frame: the relay could forge
+   those.)
 3. Only these go to Pi-hole: paths starting `/api/` or `/pb/`, methods GET, POST, PUT, PATCH, DELETE; headers `sid`, `content-type`,
    `accept` and nothing else. Paths starting `/remote/v1/` are the agent's own (`unpair`, with the same session check).
 4. Call Pi-hole on 127.0.0.1 and answer `[id][0x01 | Noise message 2]` with `{ "v": 1, "s": status, "h": { "date", "content-type",
@@ -81,7 +84,7 @@ and Arabic as for everything else. The page talks to the agent at `:8790` with i
   `{"error":"offline"}`; no answer → 504; too big → 413.
 - `GET /v1/box` (WebSocket): the first text message `{ "route", "secret" }`, taken when `hex(sha256(secret))[0:32] == route`; a second
   connection for the same route replaces the first. Ping every 30 s.
-- Limits: 60 requests a minute per route, 120 per client address, 8 MiB per answer.
+- Limits: 300 requests a minute per route and per client address (the live board alone asks about 40 a minute per phone), 8 MiB per answer.
 - Logs: counts per hour only (requests, bytes, boxes connected). No addresses, no routes, no bodies.
 - Runs on a small VPS (Caddy for TLS in front of a Node or Go process) or on Cloudflare Workers with a Durable Object per route. It sets no
   cookies and has no accounts.

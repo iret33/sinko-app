@@ -94,7 +94,8 @@ of updates, restarts and shut-downs, and more (see [MOCK-GAPS.md](MOCK-GAPS.md))
   ends bedtime now (Clock and scheduler), and sends a child's queries, sets a privacy level or switches blocking off (Live picture).
 - The parent page itself: <http://127.0.0.1:8080/> (Sinko's own `web/`), to compare with the app: both change the same box.
 - Options: `npm run mock -- --open` (no password set, for the claim screen), `-- --live` (demo traffic), `-- --update 3.2.0` (a newer
-  version on offer), `-- --old-box` (no `/pb/box.json`), `-- --no-terms` (the terms of use not answered yet), `-- --port 8090`,
+  version on offer), `-- --old-box` (no `/pb/box.json`), `-- --no-terms` (the terms of use not answered yet), `-- --no-remote` (no relay and no box agent:
+  box.json without `remote`), `-- --relay-port 8092` (the mock relay, 8091 by default: REMOTE-ACCESS.md), `-- --port 8090`,
   `-- --host 0.0.0.0` (lets a real phone on the Wi-Fi in).
 - The mock box does not announce itself. To see the app find a box by Bonjour, start it with `-- --host 0.0.0.0` and announce it from
   this computer the way Sinko 3.2 does (`dns-sd -R sinko-test _sinko._tcp local 8080 v=1 path=/ info=/pb/box.json`): the find screen

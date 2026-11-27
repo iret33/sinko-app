@@ -41,7 +41,22 @@ export function concat(...parts: Uint8Array[]): Uint8Array {
   return out;
 }
 export function utf8(s: string): Uint8Array { return new TextEncoder().encode(s); }
-export function fromUtf8(b: Uint8Array): string { return new TextDecoder().decode(b); }
+/** UTF-8 -> text: TextDecoder where the runtime has one, else by hand (Hermes's globals vary by version). Bad bytes become U+FFFD. */
+export function fromUtf8(b: Uint8Array): string {
+  if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(b);
+  let out = '';
+  for (let i = 0; i < b.length;) {
+    const c = b[i];
+    const n = c < 0x80 ? 0 : c >= 0xf0 && c < 0xf8 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : -1;
+    let cp = n === 0 ? c : n === 1 ? c & 0x1f : n === 2 ? c & 0x0f : c & 0x07;
+    let ok = n >= 0 && i + n < b.length;
+    for (let k = 1; ok && k <= n; k++) { const x = b[i + k]; if (x === undefined || (x & 0xc0) !== 0x80) ok = false; else cp = (cp << 6) | (x & 0x3f); }
+    if (!ok || cp > 0x10ffff) { out += '\ufffd'; i++; continue; }
+    out += String.fromCodePoint(cp);
+    i += n + 1;
+  }
+  return out;
+}
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 export function toBase64(b: Uint8Array): string {
@@ -202,8 +217,13 @@ export function respond(o: { box: KeyPair; message: Uint8Array; random: Random; 
 export interface RemoteRequest { v: 1; ts: number; m: string; p: string; h: Record<string, string>; b?: string }
 /** The box's answer: status, the headers that matter (date, content-type, content-disposition) and the body, base64. */
 export interface RemoteAnswer { v: 1; s: number; h: Record<string, string>; b?: string }
-/** A clear error from the agent (not encrypted, so not trusted beyond "this request failed"). */
-export interface RemoteError { e: 'stale' | 'unknown' | 'busy' | string; now?: number }
+/** A clear error from the agent: it could not read message 1, or it is busy. Not encrypted, so never trusted beyond "this request failed". */
+export interface RemoteError { e: 'damaged' | 'busy' | string }
+/**
+ * The agent read the request and refuses it, inside message 2 (so the phone knows it is the box speaking): `unknown` this phone is not
+ * paired (any more), `stale` the time was off or the message was played before (`now`: the box's clock, s).
+ */
+export interface RemoteRefusal { v: 1; e: 'unknown' | 'stale'; now?: number }
 
 /** The headers a request may carry through the tunnel, and the only ones the agent passes to Pi-hole. */
 export const REQUEST_HEADERS = ['sid', 'content-type', 'accept'];
@@ -242,6 +262,19 @@ export function parseRequest(bytes: Uint8Array): RemoteRequest | null {
     if (j.b !== undefined && typeof j.b !== 'string') return null;
     return j;
   } catch { return null; }
+}
+
+/** What message 2 carries: the box's answer, or its refusal; null when it is neither. */
+export function parseReply(bytes: Uint8Array): { answer: RemoteAnswer } | { refusal: RemoteRefusal } | null {
+  try {
+    const j = JSON.parse(fromUtf8(bytes)) as RemoteRefusal;
+    if (j && j.v === 1 && (j.e === 'unknown' || j.e === 'stale')) {
+      if (j.now !== undefined && (typeof j.now !== 'number' || !isFinite(j.now))) return null;
+      return { refusal: j };
+    }
+  } catch { return null; }
+  const answer = parseAnswer(bytes);
+  return answer ? { answer } : null;
 }
 
 /** The answer inside message 2, checked; null when it is not one. */

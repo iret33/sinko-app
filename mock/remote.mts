@@ -109,14 +109,16 @@ export async function startRemote(o: RemoteOptions): Promise<Remote> {
     if (!f || f.kind !== 'noise') return errorFrame({ e: 'damaged' });
     let hs;
     try { hs = respond({ box, message: f.message, random }); } catch { return errorFrame({ e: 'damaged' }); }
+    // Refusals of a request the agent could read go inside message 2, so the phone knows the box said it (not the relay).
+    const refuse = (x: object) => noiseFrame(hs.reply(encodeJson({ v: 1, ...x })));
     const phone = toBase64(hs.phoneKey);
-    if (!phones.has(phone)) return errorFrame({ e: 'unknown' });
+    if (!phones.has(phone)) return refuse({ e: 'unknown' });
     const req = parseRequest(hs.payload);
     if (!req) return errorFrame({ e: 'damaged' });
     const now = nowSec();
     for (const [k, until] of seenEphemeral) if (until < Date.now()) seenEphemeral.delete(k);
     const eph = toBase64(hs.ephemeral);
-    if (Math.abs(req.ts - now) > TIME_WINDOW_S || seenEphemeral.has(eph)) return errorFrame({ e: 'stale', now: Math.round(now) });
+    if (Math.abs(req.ts - now) > TIME_WINDOW_S || seenEphemeral.has(eph)) return refuse({ e: 'stale', now: Math.round(now) });
     seenEphemeral.set(eph, Date.now() + REPLAY_MS);
 
     const answer = async (s: number, h: Record<string, string>, b: Buffer) => noiseFrame(hs.reply(encodeJson({ v: 1, s, h, b: toBase64(new Uint8Array(b)) })));

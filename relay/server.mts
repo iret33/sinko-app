@@ -61,8 +61,8 @@ function limiter(max: number) {
 export async function startRelay(o: RelayOptions): Promise<Relay> {
   const boxes = new Map<string, WebSocket>();
   const pending = new Map<string, { resolve: (b: Buffer) => void; route: string }>();
-  const routeOk = limiter(o.perRoute ?? 60);
-  const clientOk = limiter(o.perClient ?? 120);
+  const routeOk = limiter(o.perRoute ?? 300);           // a phone on the live board makes about 40 a minute; a family has a few phones
+  const clientOk = limiter(o.perClient ?? 300);
   const timeoutMs = o.answerTimeoutMs ?? ANSWER_TIMEOUT_MS;
   const stats = { requests: 0, offline: 0, timeouts: 0, bytesIn: 0, bytesOut: 0 };
   const relay: Relay = { port: 0, url: '', seen: [], keepSeen: false, boxes: () => boxes.size, close: async () => undefined };
