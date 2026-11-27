@@ -9,16 +9,17 @@ stores' "privacy policy" link points to. Every sentence here describes what the 
 
 ## Privacy statement for the Sinko app
 
-*This statement applies to the Sinko app 1.0 for iPhone, iPad and Android.*
+*This statement applies to the Sinko app 1.1 for iPhone, iPad and Android.*
 
-**In one sentence:** the app talks only to your Sinko box, on your home network, and sends nothing about you or your family to the
-project or to anyone else. It collects no data: there is no account, no server of ours, no analytics, no advertising and no tracking.
+**In one sentence:** the app talks to your Sinko box, on your home network, or, if you switch on *Reach from away*, through Sinko's
+relay, which passes along messages that only your phone and your box can read. It sends nothing about you or your family to the project
+or to anyone else. It collects no data: there is no account, no analytics, no advertising and no tracking.
 
 What the box itself does (it asks an upstream DNS service for the sites it does not block, it can count itself anonymously if you say
 yes, it updates from GitHub) is described in Sinko's own [privacy statement](https://github.com/iret33/sinko/blob/master/docs/privacy.md).
 This page is about the app.
 
-### All control stays on your home network
+### Control at home, and from away if you choose
 
 The app is a remote control for your box, and it works only where the box is: on your home Wi‑Fi.
 
@@ -30,7 +31,15 @@ The app is a remote control for your box, and it works only where the box is: on
   `172.16.x.x` to `172.31.x.x`, `192.168.x.x`). A name is looked up first and judged by the address it leads to. So the parent password and
   the session never go to the internet, even if a name were made to point elsewhere.
 * **Plain HTTP, at home.** The box answers in plain HTTP, like its page and like most home routers. That is why the app asks for the
-  permission to use your local network, and why it talks to nothing outside it.
+  permission to use your local network.
+* **From away, only if you switch it on.** In My box, *Reach from away* pairs this phone with your box while you are at home: the phone
+  makes a key that never leaves its keychain, and the box gives its own. From then on, when the box does not answer on your Wi‑Fi, the app
+  sends its requests through Sinko's relay (`relay.sayedho.me`), encrypted end to end between the phone and the box (the Noise protocol).
+  The relay passes them along and cannot read them: not the password, not the session, not your rules, not what the box answers.
+* **What the relay sees.** Your phone's internet address and your box's, a random number that tells it which box to pass a message to,
+  when, and how many bytes. It keeps counts per hour only (how many messages, how many boxes connected), not addresses, numbers or
+  messages. It needs no account and sets no cookies.
+* **Switching it off.** *Turn off for this phone* tells the box to forget this phone and deletes the phone's key.
 
 #### The local network permission
 
@@ -95,15 +104,16 @@ open; if the app ever needs to send something new, this statement changes first,
 
 ## بيان الخصوصية لتطبيق سينكو
 
-*ينطبق هذا البيان على تطبيق سينكو 1.0 لأجهزة آيفون وآيباد وأندرويد.*
+*ينطبق هذا البيان على تطبيق سينكو 1.1 لأجهزة آيفون وآيباد وأندرويد.*
 
-**باختصار:** لا يتواصل التطبيق إلا مع صندوق سينكو الخاص بك، على شبكة بيتك، ولا يرسل شيئًا عنك أو عن عائلتك إلى المشروع ولا إلى أي جهة أخرى.
-ولا يجمع أي بيانات: ليس فيه حساب، ولا خادم لنا، ولا أدوات إحصاء، ولا إعلانات، ولا تتبّع.
+**باختصار:** يتواصل التطبيق مع صندوق سينكو الخاص بك على شبكة بيتك، أو، إن شغّلت *الوصول من خارج البيت*، عبر مُرحِّل سينكو الذي ينقل
+رسائل لا يقرؤها إلا هاتفك وصندوقك. لا يرسل شيئًا عنك أو عن عائلتك إلى المشروع ولا إلى أي جهة أخرى. ولا يجمع أي بيانات: ليس فيه حساب،
+ولا أدوات إحصاء، ولا إعلانات، ولا تتبّع.
 
 أما ما يفعله الصندوق نفسه (يسأل خدمة DNS خارجية عن المواقع التي لا يحظرها، ويستطيع أن يحتسب نفسه في عدّاد مجهول إن وافقت، ويتحدّث من
 GitHub) فيشرحه [بيان الخصوصية](https://github.com/iret33/sinko/blob/master/docs/privacy.md) الخاص بسينكو. وهذه الصفحة عن التطبيق.
 
-### يبقى التحكم كله على شبكة بيتك
+### التحكم في البيت، ومن خارجه إن اخترت
 
 التطبيق جهاز تحكم عن بُعد لصندوقك، ولا يعمل إلا حيث يكون الصندوق: على شبكة الواي فاي في بيتك.
 
@@ -115,7 +125,15 @@ GitHub) فيشرحه [بيان الخصوصية](https://github.com/iret33/sinko
   `172.31.x.x`، أو `192.168.x.x`). ويُبحث عن الاسم أولًا ويُحكم عليه بالعنوان الذي يقود إليه. فلا تذهب كلمة مرور الوالدين ولا الجلسة إلى
   الإنترنت أبدًا، حتى لو وُجّه اسم إلى مكان آخر.
 * **HTTP عادي، داخل البيت.** يجيب الصندوق بـ HTTP عادي، مثل صفحته ومثل أغلب أجهزة الراوتر المنزلية. ولهذا يطلب التطبيق إذن استخدام
-  شبكتك المحلية، ولهذا لا يتواصل مع شيء خارجها.
+  شبكتك المحلية.
+* **من خارج البيت، فقط إن شغّلته.** في «صندوقي»، يربط *الوصول من خارج البيت* هذا الهاتف بصندوقك وأنت في البيت: يصنع الهاتف مفتاحًا
+  لا يغادر سلسلة مفاتيحه أبدًا، ويعطي الصندوق مفتاحه. بعد ذلك، حين لا يجيب الصندوق على شبكة Wi‑Fi، يرسل التطبيق طلباته عبر مُرحِّل
+  سينكو (`relay.sayedho.me`) مشفّرة من طرف إلى طرف بين الهاتف والصندوق (بروتوكول Noise). ينقلها المُرحِّل ولا يستطيع قراءتها: لا كلمة
+  المرور، ولا الجلسة، ولا قواعدك، ولا ما يجيب به الصندوق.
+* **ما يراه المُرحِّل.** عنوان هاتفك على الإنترنت وعنوان صندوقك، ورقمًا عشوائيًا يعرف به إلى أي صندوق ينقل الرسالة، ومتى، وكم بايتًا.
+  لا يحفظ إلا أعدادًا لكل ساعة (كم رسالة، وكم صندوقًا متصلًا)، لا العناوين ولا الأرقام ولا الرسائل. لا يحتاج إلى حساب ولا يضع ملفات
+  تعريف الارتباط.
+* **إيقافه.** *أوقفه لهذا الهاتف* يطلب من الصندوق أن ينسى هذا الهاتف ويحذف مفتاح الهاتف.
 
 #### إذن الشبكة المحلية
 

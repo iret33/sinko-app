@@ -1,6 +1,6 @@
 Sinko is the app for your Sinko box: the small box on your home network that keeps the apps and sites you choose away from your children’s devices, turns the internet off at bedtime, and makes evenings at home calmer.
 
-With the app, on your home Wi‑Fi, you can:
+With the app, at home or away, you can:
 • Turn the internet off and on for the children’s devices, with one tap or from a widget.
 • Start Homework (the distracting apps paused), Free time or an Offline break, for as long as you choose.
 • Set bedtime: the internet goes off on the nights you choose and comes back in the morning.
@@ -15,7 +15,7 @@ In English and Arabic, light and dark, with VoiceOver and large text.
 No box yet? Tap “Try without a box” on the first screen to try the whole app with a pretend box. Nothing is sent anywhere.
 
 PRIVATE BY DESIGN
-The app talks only to your box, on your home network. There is no account, no cloud service of ours, no advertising and no tracking, and the app collects no data. Your children’s names, devices and rules stay on your box. Like any DNS filter, the box asks an upstream DNS service for the sites it does not block; Sinko’s privacy statement explains what that service sees.
+The app talks to your box on your home network. If you turn on Reach from away, it also reaches the box through Sinko’s relay, which passes along messages that only your phone and your box can read. There is no account, no advertising and no tracking, and the app collects no data. Your children’s names, devices and rules stay on your box. Like any DNS filter, the box asks an upstream DNS service for the sites it does not block; Sinko’s privacy statement explains what that service sees.
 
 WHAT SINKO IS, AND WHAT IT CANNOT DO
 Sinko is a DNS filter that runs on a small box at home, built on Pi-hole. It works for devices that use your home Wi‑Fi. A device on mobile data or a VPN, an app that uses fixed addresses, or someone who changes a device’s network settings can go around it. Use it together with Screen Time on iPhone and iPad.

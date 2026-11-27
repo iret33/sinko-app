@@ -1,6 +1,6 @@
 {
   "name": "sinko-app",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Sinko for iPhone and Android: the parental controls of a Sinko box (Pi-hole v6)",
   "main": "expo-router/entry",

@@ -1,7 +1,3 @@
-The first version of Sinko for iPhone and iPad.
-• Find your Sinko box on your Wi‑Fi, choose its parent password or sign in.
-• The guided setup: the router, one device by hand, your children’s first device.
-• Home, Apps, Devices, Activity and My box: the internet on and off, Homework, Free time, Offline break, bedtime, apps, devices, the live picture, updates and backups.
-• Widgets and alerts.
-• English and Arabic.
-• Try without a box: the whole app with a pretend box.
+What’s new in 1.1
+• Reach from away: control your Sinko box from mobile data or another Wi‑Fi. Turn it on at home in My box. Everything is locked so that only your phone and your box can read it; Sinko’s relay only passes it along. Needs a Sinko box with an update that supports it.
+• Back home, the app goes straight to the box again.
