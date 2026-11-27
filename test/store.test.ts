@@ -46,18 +46,28 @@ test('keywords are separated by commas alone, and none repeats a word of the nam
   });
 });
 
-test('the descriptions say what Sinko cannot do, and send parents to Screen Time and Family Link', () => {
+test('the descriptions say what Sinko cannot do, and send parents to Screen Time (and, on Play, Family Link)', () => {
   for (const f of ['app-store/en-GB/description.txt', 'google-play/en-GB/full_description.txt']) {
     const d = read(f);
     expect(d).toMatch(/mobile data or a VPN/);
     expect(d).toMatch(/Screen Time/);
-    expect(d).toMatch(/Family Link/);
   }
   for (const f of ['app-store/ar-SA/description.txt', 'google-play/ar/full_description.txt']) {
     const d = read(f);
     expect(d).toMatch(/بيانات الجوال أو بشبكة VPN/);
     expect(d).toMatch(/مدة استخدام الجهاز/);
-    expect(d).toMatch(/Family Link/);
+  }
+  for (const f of ['google-play/en-GB/full_description.txt', 'google-play/ar/full_description.txt']) {
+    expect(read(f)).toMatch(/Family Link/);
+  }
+});
+
+// App Review rejected 1.0.0 under guideline 2.3.10 for naming Android in the description.
+test('the App Store text names no other platform', () => {
+  for (const locale of ['en-GB', 'ar-SA']) {
+    for (const name of ['description', 'release_notes', 'promotional_text', 'keywords', 'subtitle', 'name']) {
+      expect(read(`app-store/${locale}/${name}.txt`)).not.toMatch(/android|أندرويد|اندرويد|talkback|family link|google play/i);
+    }
   }
 });
 
