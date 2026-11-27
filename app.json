@@ -3,7 +3,7 @@
     "name": "Sinko",
     "slug": "sinko",
     "scheme": "sinko",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,7 @@
         "tinted": "./assets/icon-tinted.png"
       },
       "config": {
-        "usesNonExemptEncryption": false
+        "usesNonExemptEncryption": true
       },
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "Sinko finds the Sinko box on your home Wi‑Fi and talks to it there, to show and change your family’s rules.",
@@ -216,6 +216,34 @@
     "locales": {
       "en": "./locales/en.json",
       "ar": "./locales/ar.json"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "ExpoWidgetsTarget",
+                  "bundleIdentifier": "bh.ioai.sinko.widgets",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.bh.ioai.sinko"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "7b2fab56-af60-43f6-b875-0eac72f92723"
+      }
+    },
+    "owner": "iret33"
   }
 }

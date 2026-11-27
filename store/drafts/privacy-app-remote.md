@@ -1,6 +1,6 @@
 # Draft: the privacy statement once "Reach from away" ships
 
-*For the release that turns on reaching the box from away (REMOTE-ACCESS.md), not for 1.0. Nothing here is live: when that release
+*Applied for 1.1.0 to `store/privacy-app.md` and the store drafts (2026-11-27). Kept as the record of what changed. Originally: when that release
 is ready, fold these changes into `store/privacy-app.md` (both languages) and the stores' texts, and check the privacy labels again.*
 
 ## English

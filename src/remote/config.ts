@@ -15,5 +15,7 @@ export function relayOrigin(dev: boolean, android: boolean): string {
 export const HOME_PROBE_MS = 2500;
 /** A request that got no answer makes the app look for the way again, at most this often (ms). */
 export const REPROBE_MS = 15000;
+/** Away, every answer through the relay works, so nothing would ever fail: the home address is asked again at most this often (ms). */
+export const AWAY_REPROBE_MS = 60000;
 /** The largest request the relay takes (bytes, after encryption). */
 export const MAX_REQUEST_BYTES = 1024 * 1024;

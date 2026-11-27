@@ -4,6 +4,19 @@ What changed in the Sinko app, version by version, newest first. Sinko itself (t
 [its repository](https://github.com/iret33/sinko); the app follows Sinko's `master` from commit `ec04916a` on (see README.md, "Keeping up
 with Sinko").
 
+## 1.1.0 (not released yet)
+
+### Reach from away
+
+- **Reach from away** (My box): pairs this phone with the box at home, then controls it from mobile data or another Wi‑Fi through Sinko's
+  relay. Every request is encrypted end to end between the phone and the box (Noise IK: X25519, ChaCha20‑Poly1305, SHA‑256), so the relay
+  passes along what it cannot read; the phone's key stays in its keychain. Off unless the parent turns it on; offered only by a box whose
+  Sinko has the remote agent (box.json `remote`). REMOTE-ACCESS.md has the design, proposals/sinko-remote-access.md the box's part.
+- Home first: the app asks the box at home and goes through the relay only when home does not answer, and looks for home again while away.
+  A line says "Away from home" on every screen. Choosing the first password, the router steps, "Check this device" and restoring a backup
+  stay home only; shutting the box down from away asks once more.
+- The host rule is unchanged: at home, private home-network addresses only; away, requests go to the relay's fixed address and nowhere else.
+
 ## 1.0.0 (not released yet)
 
 The first version, for iPhone, iPad and Android, in English and Arabic.

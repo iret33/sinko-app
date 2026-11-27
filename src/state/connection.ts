@@ -7,7 +7,7 @@
 // the page loads the model and shows the terms of use first when this box has not agreed to them yet (app.js start, line 1422).
 import { ApiError, BoxClock, baseUrlFor, createClient, createHostGuard, parseHost, setActiveClient, type Client, type HostGuard } from '../api';
 import { parseBoxInfo, type BoxInfo } from '../core/box';
-import { HOME_PROBE_MS, REPROBE_MS } from '../remote/config';
+import { AWAY_REPROBE_MS, HOME_PROBE_MS, REPROBE_MS } from '../remote/config';
 import type { Random } from '../remote/noise';
 import { createRelayTransport, RELAY_PLACEHOLDER, type Pairing, type RelayTransport } from '../remote/relay';
 import { agreeTerms, termsNeeded, type TermsChoices } from '../core/setup';
@@ -218,9 +218,11 @@ export function createConnection(deps: ConnectionDeps): Connection {
         if (lostHandler) lostHandler(); else void endSession();
       },
       onAnswer: (status) => {
-        if (status !== 0) return;
-        lastSilentAt = now();
-        if (way && pairingOf(box.id) && now() - lastProbe >= REPROBE_MS) void chooseWay();     // home again, or gone away
+        if (status === 0) lastSilentAt = now();
+        if (!way || !pairingOf(box.id)) return;
+        // No answer: home again, or gone away. Away, answers keep coming through the relay: look for home now and then all the same.
+        const since = now() - lastProbe;
+        if ((status === 0 && since >= REPROBE_MS) || (away.get() && since >= AWAY_REPROBE_MS)) void chooseWay();
       },
       hosts: wayHosts,
       fetch: wayFetch,
@@ -344,7 +346,12 @@ export function createConnection(deps: ConnectionDeps): Connection {
    * Home or away (REMOTE-ACCESS.md): a paired box is asked at its home address first, briefly, then through the relay. Without a pairing
    * nothing changes: the home address. Nothing reads the Wi-Fi's name (that needs the location permission).
    */
-  async function chooseWay(): Promise<void> {
+  let choosing: Promise<void> | null = null;
+  function chooseWay(): Promise<void> {
+    if (!choosing) choosing = findWay().finally(() => { choosing = null; });
+    return choosing;
+  }
+  async function findWay(): Promise<void> {
     const c = current.get();
     const box = c.box, way = relay;
     if (!box || !way || demo || !pairingOf(box.id)) { away.set(false); return; }

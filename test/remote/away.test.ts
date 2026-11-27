@@ -30,14 +30,14 @@ afterAll(async () => { await box.stop(); });
 
 interface Phone { conn: Connection; remote: Remote; keychain: ReturnType<typeof secrets>; boxes: ReturnType<typeof createBoxesStore>; storage: KeyValueStorage; urls: string[] }
 
-async function phone(storage = memory(), keychain = secrets()): Promise<Phone> {
+async function phone(storage = memory(), keychain = secrets(), now: () => number = Date.now): Promise<Phone> {
   const boxes = createBoxesStore(storage);
   const sessions = createSessions(keychain);
   const keys = createRemoteKeys(keychain, random);
   const urls: string[] = [];
   const spy = ((input: RequestInfo | URL, init?: RequestInit) => { urls.push(String(input)); return fetch(input, init); }) as typeof fetch;
   const hosts = createHostGuard({ dev: true });
-  const conn = createConnection({ boxes, sessions, hosts, fetch: spy, remote: { origin: box.relayUrl, keys, random } });
+  const conn = createConnection({ boxes, sessions, hosts, fetch: spy, now, remote: { origin: box.relayUrl, keys, random } });
   const remote = createRemote({ connection: conn, boxes, sessions, keys, hosts, fetch: spy, deviceName: () => 'Test phone' });
   return { conn, remote, keychain, boxes, storage, urls };
 }
@@ -121,6 +121,26 @@ test('paired at home, the app goes through the relay when home does not answer, 
   // Home again: a request that gets no answer looks for the way again.
   await box.dev('/away', { on: false });
   await p.conn.check();
+  assert.equal(p.conn.away.get(), false);
+});
+
+test('away, the app looks for home again now and then, though every answer through the relay works', async () => {
+  let t = Date.now();
+  const p = await phone(memory(), secrets(), () => t);
+  await signedIn(p);
+  await p.remote.refresh();
+  await p.remote.pair();
+  await box.dev('/away', { on: true });
+  await p.conn.check();
+  assert.equal(p.conn.away.get(), true);
+  await box.dev('/away', { on: false });
+  const client = p.conn.current.get().client!;
+  await client.call('GET', '/api/dns/blocking');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(p.conn.away.get(), true, 'not yet: looked a moment ago');
+  t += 61000;
+  await client.call('GET', '/api/dns/blocking');
+  for (let i = 0; i < 50 && p.conn.away.get(); i++) await new Promise((r) => setTimeout(r, 50));
   assert.equal(p.conn.away.get(), false);
 });
 
