@@ -18,6 +18,7 @@ import { agoText, durationText, fmtNum, isolate, latinDigits, ltr } from '../i18
 import { pickedFile } from '../state/files';
 import type { BoxSession, Model } from '../state/model';
 import type { MyBox, MyBoxView, PasswordField } from '../state/myBox';
+import { useAway } from './remoteParts';
 import { Button, Card, Field, Icon, Notice, ProgressBar, SwitchRow, Text, space, useTheme, type FieldInput, type IconName } from '../ui';
 
 type Tone = '' | 'ok' | 'warn' | 'bad' | 'busy' | 'new';
@@ -358,6 +359,7 @@ interface Picked { uri: string; name: string; size?: number }
 
 export function BackupCard({ my, v }: { my: MyBox; v: MyBoxView }) {
   const [picked, setPicked] = useState<Picked | null>(null);
+  const away = useAway();               // a restore is a file upload, which the relay does not carry (REMOTE-ACCESS.md)
   async function pick() {
     const r = await DocumentPicker.getDocumentAsync({ type: ['application/zip', 'application/x-zip-compressed'], copyToCacheDirectory: true, multiple: false })
       .catch(() => null);
@@ -386,14 +388,15 @@ export function BackupCard({ my, v }: { my: MyBox; v: MyBoxView }) {
       <Sub>{t('boxRestoreTitle')}</Sub>
       <Text variant="small">{t('boxRestoreHint')}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <Button kind="plain" small icon="file" label={t('boxRestorePick')} hint={t('hintPick')} disabled={r.busy} onPress={() => { void pick(); }} testID="restore-pick" />
+        <Button kind="plain" small icon="file" label={t('boxRestorePick')} hint={t('hintPick')} disabled={r.busy || away} onPress={() => { void pick(); }} testID="restore-pick" />
         <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
           <Text variant="small" testID="restore-name">{picked ? isolate(picked.name) : t('boxRestoreNone')}</Text>
         </View>
       </View>
       <View style={{ flexDirection: 'row' }}>
-        <Button label={t(r.busy ? 'boxRestoreBusy' : 'boxRestoreButton')} hint={t('hintAsksFirst')} busy={r.busy} disabled={!picked} onPress={restore} testID="restore" />
+        <Button label={t(r.busy ? 'boxRestoreBusy' : 'boxRestoreButton')} hint={t('hintAsksFirst')} busy={r.busy} disabled={!picked || away} onPress={restore} testID="restore" />
       </View>
+      {away ? <Text variant="small" testID="restore-away">{t('remoteAtHomeOnly')}</Text> : null}
       <Message message={r.message} testID="restore-message" />
     </Card>
   );
@@ -402,10 +405,13 @@ export function BackupCard({ my, v }: { my: MyBox; v: MyBoxView }) {
 // ------------------------------------------------------------------ restart or shut down (renderPower, line 1120; onPower, line 1596)
 export function PowerCard({ my, v }: { my: MyBox; v: MyBoxView }) {
   const ink = useToneInk();
+  const away = useAway();
   function ask(action: PowerAction) {
     if (!my.canPower()) return;
     const name = t(action === 'reboot' ? 'boxRestart' : 'boxShutdown');
-    Alert.alert(name, t(action === 'reboot' ? 'boxRestartAsk' : 'boxShutdownAsk'), [
+    // Away, a shut-down cannot be undone from here: the question says so (REMOTE-ACCESS.md).
+    const text = t(action === 'reboot' ? 'boxRestartAsk' : 'boxShutdownAsk') + (away && action === 'poweroff' ? '\n\n' + t('remoteShutdownAway') : '');
+    Alert.alert(name, text, [
       { text: t('cancel'), style: 'cancel' },
       { text: name, style: 'destructive', onPress: () => { void my.power(action); } },
     ]);

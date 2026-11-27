@@ -15,6 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { startProxy } from './proxy.mts';
+import { startRemote } from './remote.mts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sinko = resolve(root, process.env.SINKO_DIR || '../sinko');
@@ -61,11 +62,32 @@ await new Promise<void>((resolveReady, reject) => {
 // A port that is taken (another mock box) must not leave the mock Pi-hole running on its own.
 const proxy = await startProxy({ upstreamPort: mockPort, port, host, open, latest, noTerms: flag('--no-terms') })
   .catch((e: Error) => { console.error(e.message); mock.kill(); process.exit(1); });
+// Reaching the box from away (REMOTE-ACCESS.md): the relay and the box agent. The relay on 8091 for the app (src/remote/config.ts), or a
+// free port with --port 0 (the tests); box.json then says the box can do it, as a box with Sinko's agent will.
+const remote = flag('--no-remote') ? null : await startRemote({ boxPort: proxy.port, host, relayPort: port === 0 ? 0 : Number(value('--relay-port', '8091')), agentPort: 0 })
+  .catch((e: Error) => { console.error(e.message); mock.kill(); process.exit(1); });
+if (remote) {
+  proxy.settings.boxInfo.remote = { v: 1, port: remote.agentPort };
+  proxy.extraDev = (method, path, b) => {
+    if (path === '/__dev__/relay-seen') {
+      if (method === 'POST') { remote.relay.keepSeen = b.keep === true; remote.relay.seen.length = 0; }
+      return { keep: remote.relay.keepSeen, frames: remote.relay.seen.map((f) => f.toString('base64')) };
+    }
+    if (path === '/__dev__/remote') {
+      if (method === 'POST' && typeof b.skewSec === 'number') remote.skewSec = b.skewSec;
+      if (method === 'POST' && b.forgetPhones === true) remote.phones.clear();
+      return { relay: remote.relay.url, agentPort: remote.agentPort, phones: remote.phones.size, boxes: remote.relay.boxes(), skewSec: remote.skewSec };
+    }
+    return undefined;
+  };
+}
 const shown = host === '0.0.0.0' ? '127.0.0.1' : host;
 console.log(`Sinko mock box on http://${shown}:${proxy.port}  (${open ? 'no password set' : 'password: test'})`);
 console.log(`  iOS Simulator:     http://127.0.0.1:${proxy.port}`);
 console.log(`  Android emulator:  http://10.0.2.2:${proxy.port}`);
 console.log(`  Dev menu:          http://${shown}:${proxy.port}/__dev__/`);
+if (remote) console.log(`  Relay (away):      ${remote.relay.url}  (dev menu: away on/off)`);
+if (remote) console.log(`RELAY ${remote.relay.port}`);
 console.log(`READY ${proxy.port}`);
 
 let stopping = false;
@@ -73,7 +95,7 @@ const stop = () => {
   if (stopping) return;
   stopping = true;
   mock.kill();
-  void proxy.close().then(() => process.exit(0));
+  void Promise.all([proxy.close(), remote ? remote.close() : undefined]).then(() => process.exit(0));
 };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

@@ -65,9 +65,13 @@ export interface Settings {
   privacy: number;
   /** What GET /api/dns/blocking says ('enabled', 'disabled', 'failure'); null: the mock's own answer. */
   blocking: string | null;
+  /** The phone is away from home (REMOTE-ACCESS.md): only what the box agent passes on (mock/remote.mts) is answered. */
+  away: boolean;
 }
 
 export interface Proxy {
+  /** More dev endpoints (mock/remote.mts's): an answer, or undefined when the path is not theirs. */
+  extraDev?: (method: string, path: string, body: Dict) => unknown;
   port: number;
   url: string;
   settings: Settings;
@@ -96,8 +100,9 @@ const ftlError = (key: string, message: string) => ({ error: { key, message, hin
 export async function startProxy(options: ProxyOptions): Promise<Proxy> {
   const up = options.upstreamPort;
   const admin = new Admin(up, PASSWORD);
+  let self: Proxy | null = null;           // what startProxy returns (its extraDev is set by start.mts)
   const settings: Settings = { totpCode: null, totpUsed: null, seatsFull: false, rateLimited: false, boxInfo: {}, installed: true, clientIp: null,
-    skewSec: 0, heartbeatAgeSec: 0, privacy: 0, blocking: null };
+    skewSec: 0, heartbeatAgeSec: 0, privacy: 0, blocking: null, away: false };
   // What the box says about itself, read once from the mock.
   const info = json(await request(up, 'GET', '/pb/box.json', { Accept: 'application/json' })) as Dict;
   const offsetText = typeof info.utcOffset === 'string' ? info.utcOffset : '';
@@ -213,7 +218,10 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
     if (method === 'GET' && path === '/__dev__/cookie-probe') {
       return send(200, { cookie: req.headers.cookie || null, requestsWithCookie: cookieRequests });
     }
-    if (method !== 'POST') return send(404, { error: 'unknown dev endpoint' });
+    if (method !== 'POST') {
+      const extra = self && self.extraDev ? self.extraDev(method, path, b) : undefined;
+      return extra === undefined ? send(404, { error: 'unknown dev endpoint' }) : send(200, extra);
+    }
     switch (path) {
       case '/__dev__/devices/touch': {
         // Moves a device's lastQuery to now (or `ago` seconds before now) on the box's clock. No hwaddr or ip: every device.
@@ -284,6 +292,9 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
       case '/__dev__/heartbeat':
         settings.heartbeatAgeSec = Number(b.ageSec) || 0;
         return send(200, { ok: true, heartbeatAgeSec: settings.heartbeatAgeSec });
+      case '/__dev__/away':
+        settings.away = b.on === true;
+        return send(200, { ok: true, away: settings.away });
       case '/__dev__/outage':
         box.outageUntil = Number(b.seconds) > 0 ? Date.now() + Number(b.seconds) * 1000 : 0;
         return send(200, { ok: true });
@@ -321,8 +332,10 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
       case '/__dev__/reset-counters':
         cookieRequests = 0; cookieLog.length = 0; boxFileRequests = 0; boxFileFresh = 0;
         return send(200, { ok: true });
-      default:
-        return send(404, { error: 'unknown dev endpoint' });
+      default: {
+        const extra = self && self.extraDev ? self.extraDev(method, path, b) : undefined;
+        return extra === undefined ? send(404, { error: 'unknown dev endpoint' }) : send(200, extra);
+      }
     }
   }
 
@@ -332,6 +345,7 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
     const body = await readBody(req);
     if (path === '/__dev__' || path.startsWith('/__dev__/')) return dev(req, res, path, body);
     if (Date.now() < box.outageUntil) { req.socket.destroy(); return; }      // the box is restarting or switched off: no answer at all
+    if (settings.away && req.headers['x-mock-relay'] !== '1') { req.socket.destroy(); return; }   // away: home does not answer
 
     const reply = (status: number, payload: unknown, extra?: Record<string, string>) => {
       const data = Buffer.from(JSON.stringify(payload));
@@ -465,8 +479,9 @@ export async function startProxy(options: ProxyOptions): Promise<Proxy> {
     server.listen(options.port, options.host, resolve);
   });
   const port = (server.address() as AddressInfo).port;
-  return {
+  self = {
     port, url: `http://${options.host}:${port}`, settings, scheduler,
     close: () => new Promise<void>((resolve) => { scheduler.stop(); server.closeAllConnections(); server.close(() => resolve()); }),
   };
+  return self;
 }

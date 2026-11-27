@@ -3,13 +3,15 @@
 // discovery with Bonjour, the network and the Local Network permission (src/state/native.ts).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reloadAppAsync } from 'expo';
+import { getRandomBytes } from 'expo-crypto';
 import { getLocales } from 'expo-localization';
 import * as SecureStore from 'expo-secure-store';
-import { AppState, I18nManager } from 'react-native';
+import { AppState, I18nManager, Platform } from 'react-native';
 
 import { lookupIpv4 } from '../../modules/sinko-net';
 import { createHostGuard, isDevBuild, setDefaultLookup } from '../api';
 import { createDemoBox, DEMO_HOST, DEMO_SID } from '../demo/box';
+import { relayOrigin } from '../remote/config';
 import { createAlertSettings } from './alerts';
 import { createBoxesStore } from './boxes';
 import { createConnection } from './connection';
@@ -24,6 +26,7 @@ import { createLive, type Live } from './live';
 import type { BoxSession } from './model';
 import { createMyBox, type MyBox } from './myBox';
 import { bonjour, localNetworkAccess, MOCK_HOST, network } from './native';
+import { createRemote, createRemoteKeys } from './remote';
 import { createSessions } from './session';
 import { createSetup, type Setup } from './setup';
 import { createWatch, type BoxWatch } from './watch';
@@ -33,7 +36,16 @@ setDefaultLookup(lookupIpv4);
 export const hosts = createHostGuard({ lookup: lookupIpv4, dev: isDevBuild() });
 export const boxes = createBoxesStore(AsyncStorage);
 export const sessions = createSessions(SecureStore, SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY);
-export const connection = createConnection({ boxes, sessions, hosts });
+/** This phone's keys for reaching boxes from away (REMOTE-ACCESS.md), in the keychain like the sessions. */
+export const remoteKeys = createRemoteKeys(SecureStore, getRandomBytes, SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY);
+export const connection = createConnection({
+  boxes, sessions, hosts,
+  remote: { origin: relayOrigin(isDevBuild(), Platform.OS === 'android'), keys: remoteKeys, random: getRandomBytes },
+});
+/** "Reach from away" for the selected box (My box). */
+export const remote = createRemote({
+  connection, boxes, sessions, keys: remoteKeys, hosts, deviceName: () => (Platform.OS === 'ios' ? 'iPhone' : 'Android'),
+});
 export const language = createLanguage({
   storage: AsyncStorage,
   phoneTag: () => getLocales()[0]?.languageTag,

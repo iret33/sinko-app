@@ -1,0 +1,5 @@
+{
+  "//": "src/remote/noise.ts is shared with the development box (mock/remote.mts), which is plain Node ES modules, like mock/scheduler.ts.",
+  "private": true,
+  "type": "module"
+}

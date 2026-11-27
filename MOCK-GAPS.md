@@ -74,3 +74,10 @@ A dev menu with buttons for all of this is at `http://127.0.0.1:8080/__dev__/`.
 **Backups**
 - The Teleporter archive is the mock's own (JSON tables in a zip), not FTL's (an SQLite database): a backup of a real box cannot be restored
   on the mock, nor the other way round.
+
+**Reaching the box from away** (`mock/remote.mts`, REMOTE-ACCESS.md)
+- The relay is the real one (`relay/server.mts`), on 127.0.0.1 without TLS; the box agent is a TypeScript stand-in for the one proposed for
+  Sinko (`proposals/sinko-remote-access.md`), not Sinko's. Its keys and phones live in memory: a restart of the mock forgets every pairing.
+- "Away" makes the proxy drop every request that the agent did not pass on; the phone's own network does not change. The agent calls the
+  proxy (marked `X-Mock-Relay`), not Pi-hole on 127.0.0.1, so `/api/info/client` would answer the proxy's own idea of the client.
+- No rate limits on the relay in the mock, and no page on the box to list or remove phones (the dev menu can make the agent forget all).

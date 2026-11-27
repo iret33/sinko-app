@@ -7,6 +7,7 @@ import { AppState, View } from 'react-native';
 import { dir, t } from '../src/i18n';
 import { DemoBanner, useDemo } from '../src/screens/demoParts';
 import { openPath } from '../src/screens/linkParts';
+import { AwayBanner, useAway } from '../src/screens/remoteParts';
 import { boot, connection, intents } from '../src/state/app';
 // Also defines the background check, so it is there before the system can run it.
 import { onAlertTaps, openCheck, startBackground, widgetsWithoutBox } from '../src/state/background';
@@ -17,6 +18,7 @@ export default function RootLayout() {
   useLang();
   const { c } = useTheme();
   const inDemo = useDemo();
+  const away = useAway();
   useEffect(() => {
     boot().then(startBackground)
       .catch((e: unknown) => connection.gate.set({ phase: 'unreachable', message: e instanceof Error ? e.message : String(e) }));
@@ -37,10 +39,11 @@ export default function RootLayout() {
   // banner sits above every screen (the screens then start under it), and the sheets' headers carry its word too.
   return (
     <LocaleProvider direction={dir()}>
-      <StatusBar style={inDemo ? 'light' : 'auto'} />
+      <StatusBar style={inDemo || away ? 'light' : 'auto'} />
       <HeaderBadge.Provider value={inDemo ? t('demoBadge') : ''}>
-        <View style={{ flex: 1, backgroundColor: inDemo ? c.night : c.pearl }}>
+        <View style={{ flex: 1, backgroundColor: inDemo || away ? c.night : c.pearl }}>
           <DemoBanner />
+          <AwayBanner />
           <View style={{ flex: 1, backgroundColor: c.pearl }}>
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.pearl } }}>
               <Stack.Screen name="index" />

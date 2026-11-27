@@ -5,14 +5,18 @@
 // password and no groups is "setup is not finished" (checked again every 30 s: a ready-made box makes its groups during its first start);
 // a password is the stored session when it still works, a silent sign-in when "Keep me signed in" is on, or the sign-in screen. Signed in,
 // the page loads the model and shows the terms of use first when this box has not agreed to them yet (app.js start, line 1422).
-import { ApiError, baseUrlFor, createClient, createHostGuard, parseHost, setActiveClient, type Client, type HostGuard } from '../api';
+import { ApiError, BoxClock, baseUrlFor, createClient, createHostGuard, parseHost, setActiveClient, type Client, type HostGuard } from '../api';
 import { parseBoxInfo, type BoxInfo } from '../core/box';
+import { HOME_PROBE_MS, REPROBE_MS } from '../remote/config';
+import type { Random } from '../remote/noise';
+import { createRelayTransport, RELAY_PLACEHOLDER, type Pairing, type RelayTransport } from '../remote/relay';
 import { agreeTerms, termsNeeded, type TermsChoices } from '../core/setup';
 import { t } from '../i18n';
 import { boxAccess, claimBox, noPasswordSet, PROBLEM_TEXT, signInProblem, type AuthAnswer, type SignInProblem } from './auth';
 import { boxFeatures, stateWritable } from './compat';
 import { createBoxSession, type BoxSession } from './model';
 import type { Box, BoxIdentity, BoxesStore } from './boxes';
+import type { RemoteKeys } from './remote';
 import type { Sessions } from './session';
 import { createStore, type Store } from './store';
 
@@ -51,6 +55,13 @@ export type Gate =
 export interface Connection {
   current: Store<Current>;
   gate: Store<Gate>;
+  /**
+   * The selected box is reached through the relay (REMOTE-ACCESS.md): it is paired and its home address did not answer at the last look.
+   * The screens show a line for it and keep away what only works at home.
+   */
+  away: Store<boolean>;
+  /** Forgets this phone's pairing with a box (Box.remote and the key), and goes back to the home address. */
+  forgetPairing(boxId: string): Promise<void>;
   /** Restores the boxes and the selected box's session, connects to it and checks it. */
   start(): Promise<void>;
   connect(box: Box | null): Promise<void>;
@@ -118,6 +129,8 @@ export interface ConnectionDeps {
   now?: () => number;
   setTimeout?: (f: () => void, ms: number) => unknown;
   clearTimeout?: (id: unknown) => void;
+  /** Reaching paired boxes from away: the relay (a constant of the build), this phone's keys, randomness. Absent: home only. */
+  remote?: { origin: string; keys: RemoteKeys; random: Random };
 }
 
 /** app.js POLL_MS for a box that is still setting itself up (the page asks the parent to reload; the app looks again by itself). */
@@ -133,6 +146,10 @@ export function createConnection(deps: ConnectionDeps): Connection {
   const cancel = deps.clearTimeout || ((id) => clearTimeout(id as ReturnType<typeof setTimeout>));
   const current = createStore<Current>({ box: null, client: null, session: null });
   const gate = createStore<Gate>({ phase: 'starting' });
+  const away = createStore(false);
+  const homeFetch: typeof fetch = deps.fetch || ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+  let relay: RelayTransport | null = null;      // the selected box's way through the relay (a box that is not the demo, with remote set up)
+  let lastProbe = 0;                            // phone time the way was last chosen
   let totp = false;                   // the box asks for a code (GET /api/auth, or the last sign-in)
   let silentBlocked = false;          // a silent sign-in failed: none again until the parent signs in
   let renewing: Promise<boolean> | null = null;
@@ -154,13 +171,44 @@ export function createConnection(deps: ConnectionDeps): Connection {
     gate.set(g);
   }
 
+  const pairingOf = (boxId: string): Pairing | null => {
+    const b = boxes.state.get().boxes.find((x) => x.id === boxId);
+    return (b && b.remote) || null;
+  };
+
   async function connect(box: Box | null, via?: DemoTransport): Promise<void> {
     demo = via || null;
+    away.set(false);
+    relay = null;
+    lastProbe = 0;
     if (!box) { setActiveClient(null); current.set({ box: null, client: null, session: null }); return; }
     if (via) sessions.state.update((s) => ({ ...s, [box.id]: via.sid }));       // memory only: nothing of the demo is kept on the phone
     else await sessions.restore(box.id);
     totp = false; silentBlocked = false; lastSilentAt = 0;
+    const clock = new BoxClock();
+    const remote = deps.remote;
+    if (!via && remote) {
+      relay = createRelayTransport({
+        origin: remote.origin,
+        pairing: () => pairingOf(box.id),
+        phoneKey: () => remote.keys.get(box.id),
+        random: remote.random,
+        boxNow: () => clock.nowSec(),
+        noteBoxNow: (sec) => clock.note(sec * 1000 - Date.now()),
+        onUnknown: () => { void forgetPairing(box.id); },
+        fetch: deps.fetch,
+      });
+    }
+    const way = relay;
+    // Home: the host rule and the phone's network, as always. Away: the relay's placeholder origin, which only the relay's fetch() takes.
+    const wayHosts: HostGuard = {
+      origin: (base) => (way && away.get() ? way.hosts.origin(base) : (via ? via.hosts : hosts).origin(base)),
+      address: (host) => (via ? via.hosts : hosts).address(host),
+    };
+    const wayFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+      (way && String(input).indexOf(RELAY_PLACEHOLDER + '/') === 0 ? way.fetch(input, init) : (via ? via.fetch : homeFetch)(input, init))) as typeof fetch;
     const client = createClient({
+      clock,
       baseUrl: () => baseUrlFor(box.host),
       sid: () => sessions.sid(box.id),
       renewSession,
@@ -169,9 +217,13 @@ export function createConnection(deps: ConnectionDeps): Connection {
         if (changingPassword || sessions.sid(box.id) !== failedSid) return;
         if (lostHandler) lostHandler(); else void endSession();
       },
-      onAnswer: (status) => { if (status === 0) lastSilentAt = now(); },
-      hosts: via ? via.hosts : hosts,
-      fetch: via ? via.fetch : deps.fetch,
+      onAnswer: (status) => {
+        if (status !== 0) return;
+        lastSilentAt = now();
+        if (way && pairingOf(box.id) && now() - lastProbe >= REPROBE_MS) void chooseWay();     // home again, or gone away
+      },
+      hosts: wayHosts,
+      fetch: wayFetch,
     });
     const session = createBoxSession(client, { onLoaded: via ? undefined : () => { void boxes.seen(box.id); } });
     setActiveClient(client);
@@ -266,12 +318,61 @@ export function createConnection(deps: ConnectionDeps): Connection {
     return info;
   }
 
+  /** GET /pb/box.json through `doFetch` within `ms`: the box's box.json, or null when nothing (or another box) answered. */
+  async function probe(doFetch: typeof fetch, url: string, ms: number, box: Box): Promise<boolean> {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), ms);
+    try {
+      const r = await doFetch(url, {
+        method: 'GET', headers: { Accept: 'application/json', 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+        credentials: 'omit', cache: 'no-store', signal: abort.signal,
+      });
+      if (!r.ok) return false;
+      const info = parseBoxInfo(JSON.parse(await r.text()));
+      return !(info && info.boxId && box.boxId && info.boxId !== box.boxId);      // something else at that address is not the box
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Home or away (REMOTE-ACCESS.md): a paired box is asked at its home address first, briefly, then through the relay. Without a pairing
+   * nothing changes: the home address. Nothing reads the Wi-Fi's name (that needs the location permission).
+   */
+  async function chooseWay(): Promise<void> {
+    const c = current.get();
+    const box = c.box, way = relay;
+    if (!box || !way || demo || !pairingOf(box.id)) { away.set(false); return; }
+    lastProbe = now();
+    let home = false;
+    try {
+      home = await probe(homeFetch, (await hosts.origin(baseUrlFor(box.host))) + '/pb/box.json', HOME_PROBE_MS, box);
+    } catch { home = false; }                                                    // the host rule refused (a name nobody answers for)
+    if (current.get().box !== box) return;
+    if (home) { away.set(false); return; }
+    const viaRelay = await probe(way.fetch, RELAY_PLACEHOLDER + '/pb/box.json', 15000, box);
+    if (current.get().box !== box) return;
+    away.set(viaRelay);
+  }
+
+  async function forgetPairing(boxId: string): Promise<void> {
+    if (deps.remote) await deps.remote.keys.forget(boxId);
+    if (pairingOf(boxId)) await boxes.update(boxId, { remote: null });
+    const updated = boxes.state.get().boxes.find((b) => b.id === boxId);
+    if (updated) current.update((cur) => (cur.box && cur.box.id === boxId ? { ...cur, box: updated } : cur));
+    if (current.get().box && current.get().box!.id === boxId) away.set(false);
+  }
+
   async function check(): Promise<void> {
     const c = current.get();
     if (!c.box || !c.client) { setGate({ phase: 'find' }); return; }
     const box = c.box, client = c.client;
     const before = gate.get();
     if (before.phase !== 'notInstalled') setGate({ phase: 'checking' });
+    await chooseWay();
+    if (current.get().box !== box) return;
     let access;
     try {
       access = await boxAccess(client);
@@ -280,7 +381,11 @@ export function createConnection(deps: ConnectionDeps): Connection {
       return;
     }
     if (!demo) void refreshIdentity(client, box).catch(() => undefined);
-    if (access.kind === 'open') { setGate({ phase: 'claim' }); return; }
+    if (access.kind === 'open') {
+      // The first password is chosen at home only: from away nobody can tell whose box this is.
+      setGate(away.get() ? { phase: 'unreachable', message: t('remoteClaimAtHome') } : { phase: 'claim' });
+      return;
+    }
     if (access.kind === 'notInstalled') {
       const since = before.phase === 'notInstalled' ? before.since : now();
       setGate({ phase: 'notInstalled', since, checkedAt: now() });
@@ -324,6 +429,8 @@ export function createConnection(deps: ConnectionDeps): Connection {
   return {
     current,
     gate,
+    away,
+    forgetPairing,
     async start() {
       await boxes.restore();
       const box = boxes.active();

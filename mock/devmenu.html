@@ -111,6 +111,16 @@
     </div>
   </section>
   <section>
+    <h2>Away from home (the relay)</h2>
+    <div class="row"><label>The phone is</label>
+      <button data-post="/__dev__/away" data-body='{"on":false}'>at home</button>
+      <button class="bad" data-post="/__dev__/away" data-body='{"on":true}'>away: home stops answering</button>
+    </div>
+    <div class="row"><label>The box agent</label>
+      <button data-post="/__dev__/remote" data-body='{"forgetPhones":true}'>forgets every phone</button>
+    </div>
+  </section>
+  <section>
     <h2>Sign-in</h2>
     <div class="row"><label>Two-factor code</label><input id="totp" placeholder="123456" size="7"><button id="setTotp">On</button><button data-post="/__dev__/totp" data-body='{"code":null}'>Off</button></div>
     <div class="row">

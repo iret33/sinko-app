@@ -1,5 +1,6 @@
 // The boxes this phone knows, and which one is selected. Version 1 shows one box, but they are kept as a list from the start so a second
 // box (grandparents' house, a second router) needs no migration.
+import { isPairing, type Pairing } from '../remote/relay';
 import { createStore, type Store } from './store';
 
 export interface Box {
@@ -14,6 +15,8 @@ export interface Box {
   boxId: string;
   /** box.json's hostname: the box also answers to <hostname>.local, which the app tries when it looks for the box. */
   hostname: string;
+  /** Paired for reaching it from away (REMOTE-ACCESS.md): the relay's routing id and the box's key. Absent: not paired. */
+  remote?: Pairing;
 }
 
 /** What box.json says about a box, for add(). */
@@ -41,7 +44,8 @@ export interface BoxesStore {
    * new one), else the one with the same host. The first box becomes the selected one.
    */
   add(host: string, name?: string, identity?: BoxIdentity): Promise<Box>;
-  update(id: string, change: Partial<Pick<Box, 'host' | 'name' | 'boxId' | 'hostname'>>): Promise<void>;
+  /** `remote: null` forgets the pairing. */
+  update(id: string, change: Partial<Pick<Box, 'host' | 'name' | 'boxId' | 'hostname'>> & { remote?: Pairing | null }): Promise<void>;
   remove(id: string): Promise<void>;
   select(id: string | null): Promise<void>;
   /** The box answered: remember when (saved at most once a minute). */
@@ -62,7 +66,9 @@ function isBox(x: unknown): x is Box {
 function normalBox(b: Box): Box {
   const boxId = typeof b.boxId === 'string' && /^[0-9a-f]{32}$/.test(b.boxId) ? b.boxId : '';
   const hostname = typeof b.hostname === 'string' ? b.hostname : '';
-  return { id: b.id, host: b.host, name: b.name, lastSeen: b.lastSeen, boxId, hostname };
+  const out: Box = { id: b.id, host: b.host, name: b.name, lastSeen: b.lastSeen, boxId, hostname };
+  if (isPairing(b.remote)) out.remote = { route: b.remote.route, boxKey: b.remote.boxKey };      // a damaged pairing is dropped, not the box
+  return out;
 }
 
 /** A random id made of the characters SecureStore allows in a key. */
@@ -116,7 +122,14 @@ export function createBoxesStore(storage: KeyValueStorage, options?: { now?: () 
     },
     async update(id, change) {
       const s = state.get();
-      await save({ ...s, boxes: s.boxes.map((b) => (b.id === id ? { ...b, ...change } : b)) });
+      const apply = (b: Box): Box => {
+        const { remote, ...rest } = change;
+        const next: Box = { ...b, ...rest };
+        if (remote === null) delete next.remote;
+        else if (remote !== undefined) next.remote = remote;
+        return next;
+      };
+      await save({ ...s, boxes: s.boxes.map((b) => (b.id === id ? apply(b) : b)) });
     },
     async remove(id) {
       const s = state.get();

@@ -21,6 +21,7 @@ import { Button, Card, Field, Notice, Row, Screen, SwitchRow, Text, space } from
 import { useBox } from './boxParts';
 import { askLanguage } from './common';
 import { useDemo } from './demoParts';
+import { RemoteCard } from './remoteParts';
 import {
   AboutCard, AddressesCard, BackupCard, CounterCard, HealthCard, LearnCard, PasswordCard, PowerCard, UpdatesCard, openInApp,
 } from './myBoxParts';
@@ -145,6 +146,7 @@ export function MyBox() {
       {inDemo ? <Notice testID="demo-not-here">{t('demoNotHere')}</Notice> : (
         <>
           <SignInCard boxId={box.id} />
+          <RemoteCard />
           <AlertsCard />
         </>
       )}

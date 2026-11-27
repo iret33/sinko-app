@@ -249,6 +249,25 @@ export const appEn = {
   demoLeaveHint: 'Goes back to finding your box',
   demoNotHere: 'The parent password, Keep me signed in, the alerts and Pi-hole’s own page need a real box, so the demo leaves them out.',
   demoWidget: 'The demo is on. Leave it to control your own box.',
+
+  // ---- reaching the box from away (REMOTE-ACCESS.md)
+  remoteTitle: 'Reach from away',
+  remoteLead: 'Control the box from mobile data or another Wi‑Fi. Everything passes through Sinko’s relay, locked so that only this phone and your box can read it.',
+  remotePrivacy: 'The relay sees when this phone and the box talk and how much, never what they say. No account is needed.',
+  remoteOn: 'On for this phone.',
+  remoteOff: 'Off: this phone reaches the box at home only.',
+  remoteTurnOn: 'Turn on for this phone',
+  remoteTurnOnHint: 'Pairs this phone with the box. Needs your home Wi‑Fi.',
+  remoteTurnOff: 'Turn off for this phone',
+  remoteTurnOffHint: 'This phone will reach the box at home only',
+  remoteBusy: 'One moment…',
+  remoteNotAvailable: 'This box cannot be reached from away yet. A later Sinko update adds it.',
+  remoteAtHomeOnly: 'This works at home only, on the box’s Wi‑Fi.',
+  remotePairFail: 'The box did not pair with this phone. Try again at home.',
+  remoteBadge: 'Away',
+  remoteBanner: 'Away from home: through Sinko’s relay.',
+  remoteClaimAtHome: 'This box has no password yet. Choose one at home, on the box’s Wi‑Fi.',
+  remoteShutdownAway: 'You are away from home. Once the box is shut down, nobody can switch it on again until someone at home unplugs it and plugs it back in.',
 } as const;
 
 export type AppKey = keyof typeof appEn;
