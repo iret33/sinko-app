@@ -35,6 +35,9 @@ export interface Remote {
   phones: Map<string, string>;
   /** Seconds added to the agent's clock (a box whose clock is off). */
   skewSec: number;
+  /** The agent does not answer (Sinko's not running): its port drops every connection, and it keeps no link to the relay. */
+  down: boolean;
+  setDown(on: boolean): void;
   close(): Promise<void>;
 }
 
@@ -73,7 +76,7 @@ export async function startRemote(o: RemoteOptions): Promise<Remote> {
   const seenEphemeral = new Map<string, number>();
   let ws: WebSocket | null = null;
   let closing = false;
-  const remote: Remote = { relay, agentPort: 0, phones, skewSec: 0, close: async () => undefined };
+  const remote: Remote = { relay, agentPort: 0, phones, skewSec: 0, down: false, setDown: () => undefined, close: async () => undefined };
   const nowSec = () => Date.now() / 1000 + remote.skewSec;
 
   async function sessionValid(sid: string): Promise<boolean> {
@@ -84,7 +87,7 @@ export async function startRemote(o: RemoteOptions): Promise<Remote> {
   }
 
   function connect(): void {
-    if (closing || ws || !phones.size) return;
+    if (closing || ws || !phones.size || remote.down) return;
     const sock = new WebSocket(`ws://127.0.0.1:${relay.port}/v1/box`);
     ws = sock;
     sock.on('open', () => sock.send(JSON.stringify({ route, secret: toHex(secret) })));
@@ -142,6 +145,7 @@ export async function startRemote(o: RemoteOptions): Promise<Remote> {
 
   // ---- pairing at home, on the agent's own port
   const agent = http.createServer((req, res) => {
+    if (remote.down) { req.socket.destroy(); return; }       // no answer at all, as from a port nobody listens on
     void (async () => {
       const send = (status: number, x: unknown) => { const d = Buffer.from(JSON.stringify(x)); res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': d.length }); res.end(d); };
       const path = new URL(req.url || '/', 'http://agent').pathname;
@@ -166,6 +170,10 @@ export async function startRemote(o: RemoteOptions): Promise<Remote> {
   });
   await new Promise<void>((resolve, reject) => { agent.once('error', reject); agent.listen(o.agentPort, o.host, resolve); });
   remote.agentPort = (agent.address() as AddressInfo).port;
+  remote.setDown = (on) => {
+    remote.down = on;
+    if (on) disconnect(); else connect();
+  };
   remote.close = async () => {
     closing = true;
     disconnect();

@@ -9,18 +9,19 @@ import { createRelayTransport, RELAY_PLACEHOLDER, RelayError } from '../../src/r
 const random = (n: number) => new Uint8Array(randomBytes(n));
 const route = 'ab'.repeat(16);
 
-function setup(answer: (box: KeyPair, frame: Uint8Array) => Uint8Array) {
+/** `forget`: what the app does when the pairing is unusable (slow, to show it is waited for); `noKey`: the phone has no key for the pairing. */
+function setup(answer: (box: KeyPair, frame: Uint8Array) => Uint8Array, o: { forget?: () => Promise<void>; noKey?: boolean } = {}) {
   const box = newKeyPair(random), phone = newKeyPair(random);
-  const log = { unknown: 0, noted: [] as number[], posts: 0 };
+  const log = { unknown: 0, why: [] as string[], noted: [] as number[], posts: 0 };
   let now = 1000;
   const t = createRelayTransport({
     origin: 'https://relay.test',
     pairing: () => ({ route, boxKey: toBase64(box.publicKey) }),
-    phoneKey: async () => phone,
+    phoneKey: async () => (o.noKey ? null : phone),
     random,
     boxNow: () => now,
     noteBoxNow: (sec) => { log.noted.push(sec); now = sec; },
-    onUnknown: () => { log.unknown++; },
+    onUnknown: (why) => { log.unknown++; log.why.push(why); return o.forget && o.forget(); },
     fetch: (async (url: string, init: RequestInit) => {
       log.posts++;
       assert.equal(url, 'https://relay.test/v1/r/' + route);
@@ -48,6 +49,25 @@ test('the box itself saying "unknown" (inside message 2) forgets the pairing', a
   });
   await assert.rejects(get(t), (e: RelayError) => e.reason === 'unknown');
   assert.equal(log.unknown, 1);
+  assert.deepEqual(log.why, ['boxForgot']);
+});
+
+test('the request fails only once the pairing is forgotten, so "Turn off" can tell that the box no longer knows this phone', async () => {
+  let forgotten = false;
+  const { t } = setup((box, f) => {
+    const hs = respond({ box, message: (parseFrame(f) as { message: Uint8Array }).message, random });
+    return noiseFrame(hs.reply(encodeJson({ v: 1, e: 'unknown' })));
+  }, { forget: async () => { await new Promise((r) => setTimeout(r, 30)); forgotten = true; } });
+  await assert.rejects(get(t), (e: RelayError) => e.reason === 'unknown' && forgotten);
+});
+
+test('a pairing the phone has no key for is forgotten as such (the box was not asked, so it still lists it), before anything is sent', async () => {
+  let forgotten = false;
+  const { t, log } = setup(() => { throw new Error('nothing is sent'); },
+    { noKey: true, forget: async () => { await new Promise((r) => setTimeout(r, 30)); forgotten = true; } });
+  await assert.rejects(get(t), (e: RelayError) => e.reason === 'unknown' && forgotten);
+  assert.deepEqual(log.why, ['noKey']);
+  assert.equal(log.posts, 0);
 });
 
 test('the box saying "stale" corrects the clock, and the one retry carries the box\'s time', async () => {

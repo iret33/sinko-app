@@ -45,8 +45,12 @@ export interface RelayDeps {
   boxNow: () => number;
   /** The box said the time was off and what its clock says (s): the clock learns it before the one retry. */
   noteBoxNow: (sec: number) => void;
-  /** The box does not know this phone any more (removed on the box's page): the pairing is forgotten. */
-  onUnknown?: () => void;
+  /**
+   * The pairing cannot be used any more, and is forgotten: 'boxForgot' the box said it does not know this phone (removed on the box's
+   * page); 'noKey' this phone has no key for it (set up from a backup, say), and the box, which was not asked, still lists it. The request
+   * fails only once that is done: "Turn off" (src/state/remote.ts) tells by the pairing being gone that the box no longer lists this phone.
+   */
+  onUnknown?: (why: 'boxForgot' | 'noKey') => void | Promise<void>;
   fetch?: typeof fetch;
 }
 
@@ -81,12 +85,13 @@ function requestHeaders(init: RequestInit | undefined): Record<string, string> {
 
 export function createRelayTransport(deps: RelayDeps): RelayTransport {
   const doFetch = deps.fetch || ((input: RequestInfo, init?: RequestInit) => fetch(input, init));
+  const unknown = async (why: 'boxForgot' | 'noKey') => { if (deps.onUnknown) await Promise.resolve(deps.onUnknown(why)).catch(() => undefined); };
 
   async function once(req: Omit<RemoteRequest, 'ts'>, signal: AbortSignal | null | undefined): Promise<Response | 'stale'> {
     const pairing = deps.pairing();
     if (!pairing) throw new RelayError('unknown');
     const phone = await deps.phoneKey();
-    if (!phone) { if (deps.onUnknown) deps.onUnknown(); throw new RelayError('unknown'); }
+    if (!phone) { await unknown('noKey'); throw new RelayError('unknown'); }
     const payload = encodeJson({ ...req, ts: Math.round(deps.boxNow()) });
     const hs = initiate({ phone, boxKey: fromBase64(pairing.boxKey), payload, random: deps.random });
     const frame = noiseFrame(hs.message);
@@ -108,7 +113,7 @@ export function createRelayTransport(deps: RelayDeps): RelayTransport {
       // The box itself says so (message 2 is authenticated): only then is the clock corrected or the pairing forgotten.
       const r = reply.refusal;
       if (r.e === 'stale' && typeof r.now === 'number') { deps.noteBoxNow(r.now); return 'stale'; }
-      if (r.e === 'unknown' && deps.onUnknown) deps.onUnknown();
+      if (r.e === 'unknown') await unknown('boxForgot');
       throw new RelayError(r.e === 'unknown' ? 'unknown' : 'stale');
     }
     const answer = reply.answer;

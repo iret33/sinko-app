@@ -75,6 +75,23 @@ test('boxes: a box with the same boxId is the same box at a new address; one sav
   assert.deepEqual(restored.boxes, [{ id: 'old', host: '192.168.1.50', name: '', lastSeen: 5, boxId: '', hostname: '' }]);
 });
 
+test('boxes: that the box still lists this phone is saved and restored; null takes it away, and a value of no use is dropped', async () => {
+  const storage = memory();
+  const store = createBoxesStore(storage, { newId: () => 'b1' });
+  await store.restore();
+  await store.add('192.168.1.50');
+  await store.update('b1', { stillListed: 'keyLost' });
+  assert.equal((await createBoxesStore(storage).restore()).boxes[0].stillListed, 'keyLost');
+  await store.update('b1', { stillListed: 'turnedOffHere' });
+  assert.equal((await createBoxesStore(storage).restore()).boxes[0].stillListed, 'turnedOffHere');
+  await store.update('b1', { stillListed: null });
+  const plain = { id: 'b1', host: '192.168.1.50', name: '', lastSeen: 0, boxId: '', hostname: '' };
+  assert.deepEqual(store.state.get().boxes[0], plain);
+  assert.deepEqual((await createBoxesStore(storage).restore()).boxes[0], plain);
+  storage.data.set(BOXES_KEY, JSON.stringify({ boxes: [{ ...plain, stillListed: 'whatever' }], activeId: 'b1' }));
+  assert.deepEqual((await createBoxesStore(storage).restore()).boxes[0], plain);
+});
+
 test('box ids are keychain-safe, and hosts compare without case, scheme or slash', () => {
   assert.match(newBoxId(), /^[0-9a-f]{16}$/);
   assert.ok(sameHost('Sinko.local', 'http://sinko.local/'));

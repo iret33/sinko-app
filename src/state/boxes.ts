@@ -17,7 +17,13 @@ export interface Box {
   hostname: string;
   /** Paired for reaching it from away (REMOTE-ACCESS.md): the relay's routing id and the box's key. Absent: not paired. */
   remote?: Pairing;
+  /** This phone forgot its pairing without telling the box, which still lists the phone: My box says so until it is paired again or closed. */
+  stillListed?: StillListed;
 }
+
+/** Why the box still lists this phone: the parent turned it off on this phone only, or this phone had lost its key (set up from a backup). */
+export type StillListed = 'turnedOffHere' | 'keyLost';
+const STILL_LISTED: readonly string[] = ['turnedOffHere', 'keyLost'];
 
 /** What box.json says about a box, for add(). */
 export interface BoxIdentity { boxId?: string; hostname?: string }
@@ -44,8 +50,8 @@ export interface BoxesStore {
    * new one), else the one with the same host. The first box becomes the selected one.
    */
   add(host: string, name?: string, identity?: BoxIdentity): Promise<Box>;
-  /** `remote: null` forgets the pairing. */
-  update(id: string, change: Partial<Pick<Box, 'host' | 'name' | 'boxId' | 'hostname'>> & { remote?: Pairing | null }): Promise<void>;
+  /** `remote: null` forgets the pairing, `stillListed: null` the note that the box still lists this phone. */
+  update(id: string, change: Partial<Pick<Box, 'host' | 'name' | 'boxId' | 'hostname'>> & { remote?: Pairing | null; stillListed?: StillListed | null }): Promise<void>;
   remove(id: string): Promise<void>;
   select(id: string | null): Promise<void>;
   /** The box answered: remember when (saved at most once a minute). */
@@ -68,6 +74,7 @@ function normalBox(b: Box): Box {
   const hostname = typeof b.hostname === 'string' ? b.hostname : '';
   const out: Box = { id: b.id, host: b.host, name: b.name, lastSeen: b.lastSeen, boxId, hostname };
   if (isPairing(b.remote)) out.remote = { route: b.remote.route, boxKey: b.remote.boxKey };      // a damaged pairing is dropped, not the box
+  if (typeof b.stillListed === 'string' && STILL_LISTED.indexOf(b.stillListed) >= 0) out.stillListed = b.stillListed;
   return out;
 }
 
@@ -123,10 +130,12 @@ export function createBoxesStore(storage: KeyValueStorage, options?: { now?: () 
     async update(id, change) {
       const s = state.get();
       const apply = (b: Box): Box => {
-        const { remote, ...rest } = change;
+        const { remote, stillListed, ...rest } = change;
         const next: Box = { ...b, ...rest };
         if (remote === null) delete next.remote;
         else if (remote !== undefined) next.remote = remote;
+        if (stillListed === null) delete next.stillListed;
+        else if (stillListed !== undefined) next.stillListed = stillListed;
         return next;
       };
       await save({ ...s, boxes: s.boxes.map((b) => (b.id === id ? apply(b) : b)) });

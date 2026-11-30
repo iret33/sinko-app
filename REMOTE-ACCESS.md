@@ -41,7 +41,10 @@ and how many bytes. Never the password, the session, the rules or the answers.
 3. The agent checks the session with Pi-hole (`GET http://127.0.0.1/api/auth` with that `sid`), stores the phone's key, starts its relay
    connection if it was not running, and answers `{ "v": 1, "boxKey": <base64>, "route": <32 hex> }`.
 4. The app keeps `{ route, boxKey }` in the box's entry (`Box.remote`). Turning it off sends `POST /remote/v1/unpair` (home or away) and
-   forgets both keys; the box's page can also remove a phone.
+   forgets both keys once the box has answered it (or, away, answered that it does not know this phone any more). When the box cannot be
+   told (box.json without `remote`, no answer from the agent or the relay, a refusal), the pairing stays and the card says so: the parent
+   tries again, or turns it off on this phone only, and the card then says the box still lists the phone. The box's page can also remove
+   a phone.
 
 **Trust:** pairing is plain http on the home network, like signing in is today: someone on the home network at that moment could swap the
 keys. That is no worse than the password, which crosses the same network. After pairing, keys are fixed (no trust on first use later).
@@ -68,7 +71,9 @@ when it could not read message 1, `{ "e": "busy" }`). Clear errors are not authe
 failed". What changes the app's state is said inside message 2, where only the box can have written it: `{ "v": 1, "e": "stale", "now":
 <box s> }` (the time was off or the message was played before: the app corrects its clock and tries once more) and `{ "v": 1, "e":
 "unknown" }` (this phone is not paired any more: the app forgets the pairing). The relay can drop requests, but it cannot unpair a
-phone or move its clock.
+phone or move its clock. A pairing this phone has no key for (one set up from a backup, say: the key stays on the phone that made it)
+is forgotten before anything is sent; the box was not asked, so it still lists the phone, and My box says so (`Box.stillListed`, kept
+until the phone is paired again or the parent closes the note).
 
 **Replay.** The box accepts `ts` within ±300 s of its own clock and remembers every message-1 ephemeral key for 600 s, refusing a repeat.
 So a recorded "internet off" cannot be played again later.

@@ -118,6 +118,12 @@
     </div>
     <div class="row"><label>The box agent</label>
       <button data-post="/__dev__/remote" data-body='{"forgetPhones":true}'>forgets every phone</button>
+      <button class="bad" data-post="/__dev__/remote" data-body='{"down":true}'>stops answering</button>
+      <button class="go" data-post="/__dev__/remote" data-body='{"down":false}'>answers again</button>
+    </div>
+    <div class="row"><label>box.json</label>
+      <button data-post="/__dev__/remote" data-body='{"advertised":true}'>offers it (remote)</button>
+      <button class="bad" data-post="/__dev__/remote" data-body='{"advertised":false}'>leaves remote out</button>
     </div>
   </section>
   <section>

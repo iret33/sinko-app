@@ -4,6 +4,20 @@ What changed in the Sinko app, version by version, newest first. Sinko itself (t
 [its repository](https://github.com/iret33/sinko); the app follows Sinko's `master` from commit `ec04916a` on (see README.md, "Keeping up
 with Sinko").
 
+## Unreleased
+
+### Reach from away
+
+- **Turn off for this phone** forgets the pairing only once the box has been told. Before, a box that could not be told (its agent not
+  ready, as on Sinko 3.4.0 and 3.4.1 for a few minutes after Pi-hole did not answer, or the relay or the box offline) kept listing the
+  phone and accepting its key, while the app said Off. Now the pairing stays and the card says the box did not answer: try again, or
+  **Turn off on this phone only**, after which the card says the box still lists the phone and where to remove it on the box's page.
+- Trying again reads box.json again by itself, and after turning it off the card stays, offering to turn it on again (it disappeared until
+  My box was opened again).
+- A pairing this phone has no key for (a phone set up from a backup, for example) still goes at the first try from away, but no longer
+  silently: My box says it went off without telling the box, which still lists the phone. That note, like the one after Turn off on this
+  phone only, stays until the phone is turned on again or the parent closes it.
+
 ## 1.1.0 (not released yet)
 
 ### Reach from away

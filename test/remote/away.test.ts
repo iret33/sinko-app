@@ -1,18 +1,19 @@
 // Reaching the box from away (REMOTE-ACCESS.md), against the development box with its relay and box agent (mock/remote.mts, which runs
 // the relay's own code, relay/server.mts): pairing at home, the way chosen home or away, everything working through the relay with the
-// box's own clock, nothing readable passing the relay, the box forgetting the phone, and the host rule unchanged.
+// box's own clock, nothing readable passing the relay, the box forgetting the phone, turning it off (only once the box is told, or on this
+// phone only), a pairing whose key is gone, My box's note that the box still lists the phone, and the host rule unchanged.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 
 import { ApiError, createHostGuard, HostRefused } from '../../src/api';
-import { setLang } from '../../src/i18n';
+import { setLang, t } from '../../src/i18n';
 import { relayOrigin, RELAY_ORIGIN } from '../../src/remote/config';
 import { RELAY_PLACEHOLDER } from '../../src/remote/relay';
 import { createBoxesStore, type KeyValueStorage } from '../../src/state/boxes';
 import { createConnection, type Connection } from '../../src/state/connection';
-import { createRemote, createRemoteKeys, agentOf, type Remote } from '../../src/state/remote';
+import { createRemote, createRemoteKeys, agentOf, NotTold, type Remote } from '../../src/state/remote';
 import { createSessions, type SecretStorage } from '../../src/state/session';
-import { startMockBox, type MockBox } from '../mockBox';
+import { eventually, startMockBox, type MockBox } from '../mockBox';
 
 const random = (n: number) => new Uint8Array(randomBytes(n));
 const memory = (): KeyValueStorage => {
@@ -54,9 +55,29 @@ async function signedIn(p: Phone): Promise<void> {
 
 afterEach(async () => {
   await box.dev('/away', { on: false });
-  await box.dev('/remote', { skewSec: 0 });
+  await box.dev('/remote', { skewSec: 0, down: false, advertised: true });
   await box.dev('/relay-seen', { keep: false });
 });
+
+/** Signed in, and paired at home. */
+async function paired(): Promise<Phone> {
+  const p = await phone();
+  await signedIn(p);
+  await p.remote.refresh();
+  await p.remote.pair();
+  assert.equal(p.remote.status.get().paired, true);
+  return p;
+}
+const keysOf = (p: Phone) => Array.from(p.keychain.data.keys()).filter((k) => k.startsWith('sinko.rk.'));
+const pairingOf = (p: Phone) => p.boxes.state.get().boxes[0].remote;
+/** The phones the box's agent lists. */
+const onBox = async () => (await box.dev<{ phones: number }>('/remote')).phones;
+async function notTold(work: Promise<unknown>): Promise<NotTold> {
+  const e: unknown = await work.then(() => null, (x: unknown) => x);
+  assert.ok(e instanceof NotTold, String(e));
+  assert.equal(e.message, t('remoteOffNotTold'));
+  return e;
+}
 
 test('box.json says the box can be reached from away; the relay is a constant of the build', async () => {
   const j = await (await fetch(box.url + '/pb/box.json')).json();
@@ -179,7 +200,7 @@ test('turning it off away tells the box and forgets the keys; a box that forgot 
   await box.dev('/away', { on: true });
   await p.conn.check();
   const before = (await box.dev<{ phones: number }>('/remote')).phones;
-  await p.remote.unpair();
+  assert.equal(await p.remote.unpair(), 'off');
   assert.equal((await box.dev<{ phones: number }>('/remote')).phones, before - 1);
   assert.equal(p.boxes.state.get().boxes[0].remote, undefined);
   assert.equal(Array.from(p.keychain.data.keys()).filter((k) => k.startsWith('sinko.rk.')).length, 0);
@@ -197,6 +218,131 @@ test('turning it off away tells the box and forgets the keys; a box that forgot 
   await assert.rejects(q.conn.current.get().client!.call('GET', '/api/dns/blocking'), (e: ApiError) => e.status === 0);
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(q.boxes.state.get().boxes[0].remote, undefined);
+});
+
+test('turning it off at home tells the box\'s agent, then forgets; the card stays, offering to turn it on again', async () => {
+  const p = await paired();
+  const before = await onBox();
+  assert.equal(await p.remote.unpair(), 'off');
+  assert.equal(await onBox(), before - 1);
+  assert.equal(pairingOf(p), undefined);
+  assert.deepEqual(keysOf(p), []);
+  assert.deepEqual(p.remote.status.get(), { available: true, paired: false, away: false, busy: false, stillListed: null });
+  assert.equal(p.boxes.state.get().boxes[0].stillListed, undefined, 'the box was told: no note');
+});
+
+test('at home, box.json without `remote` (the agent not ready): nothing is forgotten, and trying again works once it says so again', async () => {
+  const p = await paired();
+  const before = await onBox();
+  await box.dev('/remote', { advertised: false });
+  await p.remote.refresh();                                  // My box opens meanwhile: the card stays for the paired phone
+  assert.deepEqual(p.remote.status.get(), { available: false, paired: true, away: false, busy: false, stillListed: null });
+  const e = await notTold(p.remote.unpair());
+  assert.ok(e.reason instanceof ApiError && e.reason.message === t('remoteNotAvailable'), String(e.reason));
+  assert.ok(pairingOf(p));
+  assert.equal(keysOf(p).length, 1);
+  assert.equal(await onBox(), before);
+  assert.equal(p.remote.status.get().paired, true);
+  // Back in box.json: trying again reads it by itself (My box does not open in between).
+  await box.dev('/remote', { advertised: true });
+  assert.equal(await p.remote.unpair(), 'off');
+  assert.equal(await onBox(), before - 1);
+  assert.equal(pairingOf(p), undefined);
+  assert.deepEqual(keysOf(p), []);
+});
+
+test('at home, an agent that does not answer is not told, and nothing is forgotten; once it answers again, it is', async () => {
+  const p = await paired();
+  const before = await onBox();
+  await box.dev('/remote', { down: true });
+  const e = await notTold(p.remote.unpair());
+  assert.ok(e.reason instanceof ApiError && e.reason.status === 0 && e.reason.message === t('noConnection'), String(e.reason));
+  assert.ok(pairingOf(p));
+  assert.equal(keysOf(p).length, 1);
+  assert.equal(await onBox(), before);
+  await box.dev('/remote', { down: false });
+  assert.equal(await p.remote.unpair(), 'off');
+  assert.equal(await onBox(), before - 1);
+  assert.equal(pairingOf(p), undefined);
+});
+
+test('away, a box the relay cannot reach is not told; turned off on this phone only, the box still lists it', async () => {
+  const p = await paired();
+  await box.dev('/away', { on: true });
+  await p.conn.check();
+  assert.equal(p.conn.away.get(), true);                     // through the relay, not the agent's own port at home
+  const before = await onBox();
+  await box.dev('/remote', { down: true });
+  await eventually(async () => (await box.dev<{ boxes: number }>('/remote')).boxes === 0, 5000, 'the box off the relay');
+  const e = await notTold(p.remote.unpair());
+  assert.ok(e.reason instanceof ApiError && e.reason.status === 0, String(e.reason));
+  assert.ok(pairingOf(p));
+  assert.equal(keysOf(p).length, 1);
+  assert.equal(p.conn.away.get(), true);
+  await p.remote.forgetHere();
+  assert.equal(pairingOf(p), undefined);
+  assert.deepEqual(keysOf(p), []);
+  assert.equal(p.conn.away.get(), false);
+  assert.equal(await onBox(), before);
+  // My box says the box still lists the phone, until the note is closed.
+  assert.equal(p.remote.status.get().stillListed, 'turnedOffHere');
+  assert.equal((await createBoxesStore(p.storage).restore()).boxes[0].stillListed, 'turnedOffHere');
+  await p.remote.closeStillListed();
+  assert.equal(p.remote.status.get().stillListed, null);
+  assert.equal((await createBoxesStore(p.storage).restore()).boxes[0].stillListed, undefined);
+});
+
+test('away, a box that no longer knows this phone: turning it off is done, with nothing left on the box', async () => {
+  const p = await paired();
+  await box.dev('/away', { on: true });
+  await p.conn.check();
+  assert.equal(p.conn.away.get(), true);
+  await box.dev('/remote', { forgetPhones: true });
+  assert.equal(await p.remote.unpair(), 'off');
+  assert.equal(pairingOf(p), undefined);
+  assert.deepEqual(keysOf(p), []);
+});
+
+/** The same boxes on a phone whose keychain has no key for them (set up from a backup, say: the key never leaves the phone that made it). */
+async function withoutKey(p: Phone): Promise<Phone> {
+  const keychain = secrets();
+  for (const [k, v] of p.keychain.data) if (!k.startsWith('sinko.rk.')) keychain.data.set(k, v);
+  const q = await phone(p.storage, keychain);
+  await signedIn(q);
+  assert.equal(q.remote.status.get().paired, true);
+  return q;
+}
+
+test('a pairing whose key the keychain lost: nothing to tell the box with, so it goes here only, and the box still lists the phone', async () => {
+  const p = await paired();
+  const before = await onBox();
+  const q = await withoutKey(p);
+  assert.equal(await q.remote.unpair(), 'stillListed');
+  assert.equal(pairingOf(q), undefined);
+  assert.equal(q.remote.status.get().stillListed, 'keyLost');
+  assert.equal(await onBox(), before);
+});
+
+test('away, a pairing whose key the keychain lost goes at the first try, and My box then says the box still lists the phone', async () => {
+  const p = await paired();
+  const before = await onBox();
+  const q = await withoutKey(p);
+  await box.dev('/away', { on: true });
+  await q.conn.check();                                      // looking for the way through the relay is that first try
+  assert.equal(pairingOf(q), undefined);
+  assert.equal(q.conn.away.get(), false);
+  assert.equal(q.remote.status.get().stillListed, 'keyLost');
+  assert.equal((await createBoxesStore(q.storage).restore()).boxes[0].stillListed, 'keyLost', 'kept for when the parent is home again');
+  assert.equal(await onBox(), before);
+  // Home again, turned on anew: a new key, and the note goes.
+  await box.dev('/away', { on: false });
+  await q.conn.check();
+  assert.equal(q.conn.gate.get().phase, 'ready');
+  await q.remote.refresh();
+  await q.remote.pair();
+  assert.equal(q.remote.status.get().stillListed, null);
+  assert.equal(q.boxes.state.get().boxes[0].stillListed, undefined);
+  assert.equal(await onBox(), before + 1, 'the old entry is still there, as the note said');
 });
 
 test('the host rule is not widened: public addresses are still refused, and the relay placeholder is not an address', async () => {

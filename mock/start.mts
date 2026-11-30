@@ -76,7 +76,11 @@ if (remote) {
     if (path === '/__dev__/remote') {
       if (method === 'POST' && typeof b.skewSec === 'number') remote.skewSec = b.skewSec;
       if (method === 'POST' && b.forgetPhones === true) remote.phones.clear();
-      return { relay: remote.relay.url, agentPort: remote.agentPort, phones: remote.phones.size, boxes: remote.relay.boxes(), skewSec: remote.skewSec };
+      if (method === 'POST' && typeof b.down === 'boolean') remote.setDown(b.down);
+      // box.json says the box can be reached from away, or leaves `remote` out (Sinko 3.4.0 and 3.4.1 do while its agent is not ready).
+      if (method === 'POST' && typeof b.advertised === 'boolean') proxy.settings.boxInfo.remote = b.advertised ? { v: 1, port: remote.agentPort } : null;
+      return { relay: remote.relay.url, agentPort: remote.agentPort, phones: remote.phones.size, boxes: remote.relay.boxes(), skewSec: remote.skewSec,
+        down: remote.down, advertised: !!proxy.settings.boxInfo.remote };
     }
     return undefined;
   };
