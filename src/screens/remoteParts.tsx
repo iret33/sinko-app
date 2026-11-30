@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { connection, remote } from '../state/app';
 import { useLang, useStore } from '../state/hooks';
+import { NotTold } from '../state/remote';
 import { Button, Card, Notice, Screen, Text, TOUCH, descent, font, space, type, useTheme } from '../ui';
 
 /** The words of the line grow with the phone's text size only this far (as the demo's banner). */
@@ -50,33 +51,55 @@ export function HomeOnly({ children }: { children: ReactNode }) {
   );
 }
 
-/** My box: "Reach from away", shown when the box can do it (its box.json has `remote`) or this phone is paired with it already. */
+/**
+ * My box: "Reach from away", shown when the box can do it (its box.json has `remote`) or this phone is paired with it already, and after
+ * it was turned off on this phone only, for the note that the box still lists it.
+ */
 export function RemoteCard() {
   useLang();
   const s = useStore(remote.status);
   const [error, setError] = useState('');
+  const [notTold, setNotTold] = useState(false);       // "Turn off" could not tell the box: still on, and it can be turned off here only
+  const [stillListed, setStillListed] = useState(false); // turned off on this phone only: the box still lists it
   useFocusEffect(useCallback(() => { void remote.refresh(); }, []));
-  if (!s.available && !s.paired) return null;
+  if (!s.available && !s.paired && !stillListed) return null;
 
   async function run(work: () => Promise<void>) {
-    setError('');
-    try { await work(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    setError(''); setNotTold(false); setStillListed(false);
+    try {
+      await work();
+    } catch (e) {
+      if (e instanceof NotTold) setNotTold(true);
+      else setError(e instanceof Error ? e.message : String(e));
+    }
   }
+  const turnOff = () => run(async () => { if ((await remote.unpair()) === 'stillListed') setStillListed(true); });
+  const turnOffHere = () => run(async () => { await remote.forgetHere(); setStillListed(true); });
   return (
     <Card title={t('remoteTitle')} testID="box-remote">
       <Text variant="small">{t('remoteLead')}</Text>
       <Text variant="small">{t('remotePrivacy')}</Text>
       <View accessibilityLiveRegion="polite"><Text testID="remote-state">{t(s.paired ? 'remoteOn' : 'remoteOff')}</Text></View>
-      <View style={{ flexDirection: 'row' }}>
-        {s.paired ? (
-          <Button kind="plain" label={t(s.busy ? 'remoteBusy' : 'remoteTurnOff')} hint={t('remoteTurnOffHint')} busy={s.busy}
-            onPress={() => { void run(() => remote.unpair()); }} testID="remote-off" />
-        ) : (
-          <Button label={t(s.busy ? 'remoteBusy' : 'remoteTurnOn')} hint={t('remoteTurnOnHint')} busy={s.busy} disabled={s.away}
-            onPress={() => { void run(() => remote.pair()); }} testID="remote-on" />
-        )}
-      </View>
+      {s.paired || s.available ? (
+        <View style={{ flexDirection: 'row' }}>
+          {s.paired ? (
+            <Button kind="plain" label={t(s.busy ? 'remoteBusy' : 'remoteTurnOff')} hint={t('remoteTurnOffHint')} busy={s.busy}
+              onPress={() => { void turnOff(); }} testID="remote-off" />
+          ) : (
+            <Button label={t(s.busy ? 'remoteBusy' : 'remoteTurnOn')} hint={t('remoteTurnOnHint')} busy={s.busy} disabled={s.away}
+              onPress={() => { void run(() => remote.pair()); }} testID="remote-on" />
+          )}
+        </View>
+      ) : null}
       {!s.paired && s.away ? <Text variant="small">{t('remoteAtHomeOnly')}</Text> : null}
+      {notTold && s.paired ? <Notice kind="error" testID="remote-not-told">{t('remoteOffNotTold')}</Notice> : null}
+      {notTold && s.paired ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Button kind="plain" label={t('remoteTurnOffHere')} hint={t('remoteTurnOffHereHint')} disabled={s.busy}
+            onPress={() => { void turnOffHere(); }} testID="remote-off-here" />
+        </View>
+      ) : null}
+      {stillListed && !s.paired ? <Notice kind="warn" testID="remote-still-listed">{t('remoteStillListed')}</Notice> : null}
       {error ? <Notice kind="error" testID="remote-error">{error}</Notice> : null}
     </Card>
   );

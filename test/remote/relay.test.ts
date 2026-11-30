@@ -9,7 +9,7 @@ import { createRelayTransport, RELAY_PLACEHOLDER, RelayError } from '../../src/r
 const random = (n: number) => new Uint8Array(randomBytes(n));
 const route = 'ab'.repeat(16);
 
-function setup(answer: (box: KeyPair, frame: Uint8Array) => Uint8Array) {
+function setup(answer: (box: KeyPair, frame: Uint8Array) => Uint8Array, forget?: () => Promise<void>) {
   const box = newKeyPair(random), phone = newKeyPair(random);
   const log = { unknown: 0, noted: [] as number[], posts: 0 };
   let now = 1000;
@@ -20,7 +20,7 @@ function setup(answer: (box: KeyPair, frame: Uint8Array) => Uint8Array) {
     random,
     boxNow: () => now,
     noteBoxNow: (sec) => { log.noted.push(sec); now = sec; },
-    onUnknown: () => { log.unknown++; },
+    onUnknown: () => { log.unknown++; return forget && forget(); },
     fetch: (async (url: string, init: RequestInit) => {
       log.posts++;
       assert.equal(url, 'https://relay.test/v1/r/' + route);
@@ -48,6 +48,15 @@ test('the box itself saying "unknown" (inside message 2) forgets the pairing', a
   });
   await assert.rejects(get(t), (e: RelayError) => e.reason === 'unknown');
   assert.equal(log.unknown, 1);
+});
+
+test('the request fails only once the pairing is forgotten, so "Turn off" can tell that the box no longer knows this phone', async () => {
+  let forgotten = false;
+  const { t } = setup((box, f) => {
+    const hs = respond({ box, message: (parseFrame(f) as { message: Uint8Array }).message, random });
+    return noiseFrame(hs.reply(encodeJson({ v: 1, e: 'unknown' })));
+  }, async () => { await new Promise((r) => setTimeout(r, 30)); forgotten = true; });
+  await assert.rejects(get(t), (e: RelayError) => e.reason === 'unknown' && forgotten);
 });
 
 test('the box saying "stale" corrects the clock, and the one retry carries the box\'s time', async () => {

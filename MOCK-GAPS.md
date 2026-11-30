@@ -81,3 +81,6 @@ A dev menu with buttons for all of this is at `http://127.0.0.1:8080/__dev__/`.
 - "Away" makes the proxy drop every request that the agent did not pass on; the phone's own network does not change. The agent calls the
   proxy (marked `X-Mock-Relay`), not Pi-hole on 127.0.0.1, so `/api/info/client` would answer the proxy's own idea of the client.
 - No rate limits on the relay in the mock, and no page on the box to list or remove phones (the dev menu can make the agent forget all).
+- The agent can be stopped (`POST /__dev__/remote {"down":true}`: its port drops every connection and it keeps no link to the relay) and
+  `remote` taken out of box.json (`{"advertised":false}`), each on its own. Sinko's box.json follows its agent by itself, at its next
+  write (`remote: null` while the agent is not ready); the mock's does not.

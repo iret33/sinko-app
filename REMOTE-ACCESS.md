@@ -41,7 +41,10 @@ and how many bytes. Never the password, the session, the rules or the answers.
 3. The agent checks the session with Pi-hole (`GET http://127.0.0.1/api/auth` with that `sid`), stores the phone's key, starts its relay
    connection if it was not running, and answers `{ "v": 1, "boxKey": <base64>, "route": <32 hex> }`.
 4. The app keeps `{ route, boxKey }` in the box's entry (`Box.remote`). Turning it off sends `POST /remote/v1/unpair` (home or away) and
-   forgets both keys; the box's page can also remove a phone.
+   forgets both keys once the box has answered it (or, away, answered that it does not know this phone any more). When the box cannot be
+   told (box.json without `remote`, no answer from the agent or the relay, a refusal), the pairing stays and the card says so: the parent
+   tries again, or turns it off on this phone only, and the card then says the box still lists the phone. The box's page can also remove
+   a phone.
 
 **Trust:** pairing is plain http on the home network, like signing in is today: someone on the home network at that moment could swap the
 keys. That is no worse than the password, which crosses the same network. After pairing, keys are fixed (no trust on first use later).

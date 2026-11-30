@@ -195,7 +195,7 @@ export function createConnection(deps: ConnectionDeps): Connection {
         random: remote.random,
         boxNow: () => clock.nowSec(),
         noteBoxNow: (sec) => clock.note(sec * 1000 - Date.now()),
-        onUnknown: () => { void forgetPairing(box.id); },
+        onUnknown: () => forgetPairing(box.id),
         fetch: deps.fetch,
       });
     }
