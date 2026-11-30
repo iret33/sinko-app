@@ -15,7 +15,7 @@ import { t } from '../i18n';
 import { boxAccess, claimBox, noPasswordSet, PROBLEM_TEXT, signInProblem, type AuthAnswer, type SignInProblem } from './auth';
 import { boxFeatures, stateWritable } from './compat';
 import { createBoxSession, type BoxSession } from './model';
-import type { Box, BoxIdentity, BoxesStore } from './boxes';
+import type { Box, BoxIdentity, BoxesStore, StillListed } from './boxes';
 import type { RemoteKeys } from './remote';
 import type { Sessions } from './session';
 import { createStore, type Store } from './store';
@@ -60,8 +60,11 @@ export interface Connection {
    * The screens show a line for it and keep away what only works at home.
    */
   away: Store<boolean>;
-  /** Forgets this phone's pairing with a box (Box.remote and the key), and goes back to the home address. */
-  forgetPairing(boxId: string): Promise<void>;
+  /**
+   * Forgets this phone's pairing with a box (Box.remote and the key), and goes back to the home address. `stillListed`: the box was not
+   * told and still lists this phone, which Box.stillListed keeps for My box (only when there was a pairing to forget).
+   */
+  forgetPairing(boxId: string, stillListed?: StillListed): Promise<void>;
   /** Restores the boxes and the selected box's session, connects to it and checks it. */
   start(): Promise<void>;
   connect(box: Box | null): Promise<void>;
@@ -195,7 +198,7 @@ export function createConnection(deps: ConnectionDeps): Connection {
         random: remote.random,
         boxNow: () => clock.nowSec(),
         noteBoxNow: (sec) => clock.note(sec * 1000 - Date.now()),
-        onUnknown: () => forgetPairing(box.id),
+        onUnknown: (why) => forgetPairing(box.id, why === 'noKey' ? 'keyLost' : undefined),
         fetch: deps.fetch,
       });
     }
@@ -367,9 +370,9 @@ export function createConnection(deps: ConnectionDeps): Connection {
     away.set(viaRelay);
   }
 
-  async function forgetPairing(boxId: string): Promise<void> {
+  async function forgetPairing(boxId: string, stillListed?: StillListed): Promise<void> {
     if (deps.remote) await deps.remote.keys.forget(boxId);
-    if (pairingOf(boxId)) await boxes.update(boxId, { remote: null });
+    if (pairingOf(boxId)) await boxes.update(boxId, stillListed ? { remote: null, stillListed } : { remote: null });
     const updated = boxes.state.get().boxes.find((b) => b.id === boxId);
     if (updated) current.update((cur) => (cur.box && cur.box.id === boxId ? { ...cur, box: updated } : cur));
     if (current.get().box && current.get().box!.id === boxId) away.set(false);

@@ -268,6 +268,8 @@ export const appEn = {
   remoteTurnOffHere: 'Turn off on this phone only',
   remoteTurnOffHereHint: 'The box keeps this phone on its list until you remove it on the box’s page',
   remoteStillListed: 'The box still lists this phone. You can remove it on the box’s page: My box, Reach from away, Remove. The page shows that list while the box can be reached from away.',
+  remoteKeyLost: 'This phone no longer has its key for reaching the box from away (a phone set up from a backup, for example, does not get it), so it went off without telling the box.',
+  remoteStillListedClose: 'Hides this note',
   remoteBadge: 'Away',
   remoteBanner: 'Away from home: through Sinko’s relay.',
   remoteClaimAtHome: 'This box has no password yet. Choose one at home, on the box’s Wi‑Fi.',

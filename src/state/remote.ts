@@ -7,12 +7,13 @@
 //
 // Turning it off tells the box first, and forgets the pairing only once the box has it: a phone forgotten here only would stay on the box's
 // list, its key still accepted, with nobody told. When the box cannot be told, the parent decides: try again, or turn it off on this phone
-// only, and the card says the box still lists the phone.
+// only. Whenever a pairing goes without the box being told (that, or a key the keychain lost), Box.stillListed keeps it, and My box says
+// the box still lists the phone until it is paired again or the note is closed.
 import { ApiError, createClient, type HostGuard } from '../api';
 import { t } from '../i18n';
 import { fromBase64, keyPairFrom, newKeyPair, ROUTE_RE, toBase64, type KeyPair, type Random } from '../remote/noise';
 import { isPairing, type Pairing } from '../remote/relay';
-import type { Box, BoxesStore } from './boxes';
+import type { Box, BoxesStore, StillListed } from './boxes';
 import type { Connection } from './connection';
 import type { SecretOptions, SecretStorage, Sessions } from './session';
 import { createStore, type Store } from './store';
@@ -94,6 +95,8 @@ export interface RemoteStatus {
   away: boolean;
   /** Pairing or unpairing is on its way. */
   busy: boolean;
+  /** This phone forgot its pairing without telling the box, which still lists it, and why (Box.stillListed): the card says so. */
+  stillListed: StillListed | null;
 }
 
 export interface RemoteDeps {
@@ -122,11 +125,13 @@ export interface Remote {
   unpair(): Promise<TurnedOff>;
   /** "Turn off on this phone only", for a box that cannot be told: forgets the pairing and the key here. The box still lists this phone. */
   forgetHere(): Promise<void>;
+  /** Closes the card's note that the box still lists this phone. */
+  closeStillListed(): Promise<void>;
 }
 
 export function createRemote(deps: RemoteDeps): Remote {
   const { connection, boxes, sessions, keys } = deps;
-  const status = createStore<RemoteStatus>({ available: false, paired: false, away: false, busy: false });
+  const status = createStore<RemoteStatus>({ available: false, paired: false, away: false, busy: false, stillListed: null });
   let agent: { port: number } | null = null;
   let agentBox = '';                      // the box `agent` was read for: it is read again for another box, not after a change to this one
 
@@ -140,7 +145,10 @@ export function createRemote(deps: RemoteDeps): Remote {
   };
   function sync(): void {
     const box = selected();
-    status.update((s) => ({ ...s, available: !!agent && !connection.inDemo(), paired: !!(box && box.remote), away: connection.away.get() }));
+    status.update((s) => ({
+      ...s, available: !!agent && !connection.inDemo(), paired: !!(box && box.remote), away: connection.away.get(),
+      stillListed: (box && box.stillListed) || null,
+    }));
   }
   // Forgetting a pairing updates the selected box too: the box can still do it then, and the card stays, offering to turn it on again.
   connection.current.subscribe(() => {
@@ -192,7 +200,7 @@ export function createRemote(deps: RemoteDeps): Remote {
       });
       const pairing: Pairing = { route: String(j.route || ''), boxKey: String(j.boxKey || '') };
       if (j.v !== 1 || !ROUTE_RE.test(pairing.route) || !isPairing(pairing)) throw new ApiError(0, t('remotePairFail'));
-      await boxes.update(box.id, { remote: pairing });
+      await boxes.update(box.id, { remote: pairing, stillListed: null });         // on again: the note about the old pairing goes
     }),
     unpair: () => busy(async (): Promise<TurnedOff> => {
       const box = selected();
@@ -201,7 +209,7 @@ export function createRemote(deps: RemoteDeps): Remote {
       if (!phone) {
         // No key to tell the box with (the keychain lost it): the pairing cannot work without it either, so it goes, here only.
         const wasPaired = !!pairingOf(box.id);
-        await connection.forgetPairing(box.id);
+        await connection.forgetPairing(box.id, wasPaired ? 'keyLost' : undefined);
         return wasPaired ? 'stillListed' : 'off';
       }
       const body = { v: 1, phoneKey: toBase64(phone.publicKey) };
@@ -226,7 +234,11 @@ export function createRemote(deps: RemoteDeps): Remote {
     forgetHere: () => busy(async () => {
       const box = selected();
       if (!box) throw new ApiError(0, t('noBoxSelected'));
-      await connection.forgetPairing(box.id);
+      await connection.forgetPairing(box.id, 'turnedOffHere');
     }),
+    async closeStillListed() {
+      const box = selected();
+      if (box && box.stillListed) await boxes.update(box.id, { stillListed: null });
+    },
   };
 }

@@ -14,6 +14,9 @@ with Sinko").
   **Turn off on this phone only**, after which the card says the box still lists the phone and where to remove it on the box's page.
 - Trying again reads box.json again by itself, and after turning it off the card stays, offering to turn it on again (it disappeared until
   My box was opened again).
+- A pairing this phone has no key for (a phone set up from a backup, for example) still goes at the first try from away, but no longer
+  silently: My box says it went off without telling the box, which still lists the phone. That note, like the one after Turn off on this
+  phone only, stays until the phone is turned on again or the parent closes it.
 
 ## 1.1.0 (not released yet)
 

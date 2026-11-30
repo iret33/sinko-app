@@ -52,20 +52,19 @@ export function HomeOnly({ children }: { children: ReactNode }) {
 }
 
 /**
- * My box: "Reach from away", shown when the box can do it (its box.json has `remote`) or this phone is paired with it already, and after
- * it was turned off on this phone only, for the note that the box still lists it.
+ * My box: "Reach from away", shown when the box can do it (its box.json has `remote`) or this phone is paired with it already, and while the
+ * box still lists this phone after its pairing went without telling the box (Box.stillListed), for the note that says so.
  */
 export function RemoteCard() {
   useLang();
   const s = useStore(remote.status);
   const [error, setError] = useState('');
   const [notTold, setNotTold] = useState(false);       // "Turn off" could not tell the box: still on, and it can be turned off here only
-  const [stillListed, setStillListed] = useState(false); // turned off on this phone only: the box still lists it
   useFocusEffect(useCallback(() => { void remote.refresh(); }, []));
-  if (!s.available && !s.paired && !stillListed) return null;
+  if (!s.available && !s.paired && !s.stillListed) return null;
 
-  async function run(work: () => Promise<void>) {
-    setError(''); setNotTold(false); setStillListed(false);
+  async function run(work: () => Promise<unknown>) {
+    setError(''); setNotTold(false);
     try {
       await work();
     } catch (e) {
@@ -73,8 +72,6 @@ export function RemoteCard() {
       else setError(e instanceof Error ? e.message : String(e));
     }
   }
-  const turnOff = () => run(async () => { if ((await remote.unpair()) === 'stillListed') setStillListed(true); });
-  const turnOffHere = () => run(async () => { await remote.forgetHere(); setStillListed(true); });
   return (
     <Card title={t('remoteTitle')} testID="box-remote">
       <Text variant="small">{t('remoteLead')}</Text>
@@ -84,7 +81,7 @@ export function RemoteCard() {
         <View style={{ flexDirection: 'row' }}>
           {s.paired ? (
             <Button kind="plain" label={t(s.busy ? 'remoteBusy' : 'remoteTurnOff')} hint={t('remoteTurnOffHint')} busy={s.busy}
-              onPress={() => { void turnOff(); }} testID="remote-off" />
+              onPress={() => { void run(() => remote.unpair()); }} testID="remote-off" />
           ) : (
             <Button label={t(s.busy ? 'remoteBusy' : 'remoteTurnOn')} hint={t('remoteTurnOnHint')} busy={s.busy} disabled={s.away}
               onPress={() => { void run(() => remote.pair()); }} testID="remote-on" />
@@ -96,10 +93,16 @@ export function RemoteCard() {
       {notTold && s.paired ? (
         <View style={{ flexDirection: 'row' }}>
           <Button kind="plain" label={t('remoteTurnOffHere')} hint={t('remoteTurnOffHereHint')} disabled={s.busy}
-            onPress={() => { void turnOffHere(); }} testID="remote-off-here" />
+            onPress={() => { void run(() => remote.forgetHere()); }} testID="remote-off-here" />
         </View>
       ) : null}
-      {stillListed && !s.paired ? <Notice kind="warn" testID="remote-still-listed">{t('remoteStillListed')}</Notice> : null}
+      {s.stillListed && !s.paired ? (
+        <>
+          <Notice kind="warn" testID="remote-still-listed">{(s.stillListed === 'keyLost' ? t('remoteKeyLost') + ' ' : '') + t('remoteStillListed')}</Notice>
+          <Button kind="link" label={t('close')} hint={t('remoteStillListedClose')} onPress={() => { void run(() => remote.closeStillListed()); }}
+            testID="remote-still-listed-close" />
+        </>
+      ) : null}
       {error ? <Notice kind="error" testID="remote-error">{error}</Notice> : null}
     </Card>
   );

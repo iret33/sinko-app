@@ -71,7 +71,9 @@ when it could not read message 1, `{ "e": "busy" }`). Clear errors are not authe
 failed". What changes the app's state is said inside message 2, where only the box can have written it: `{ "v": 1, "e": "stale", "now":
 <box s> }` (the time was off or the message was played before: the app corrects its clock and tries once more) and `{ "v": 1, "e":
 "unknown" }` (this phone is not paired any more: the app forgets the pairing). The relay can drop requests, but it cannot unpair a
-phone or move its clock.
+phone or move its clock. A pairing this phone has no key for (one set up from a backup, say: the key stays on the phone that made it)
+is forgotten before anything is sent; the box was not asked, so it still lists the phone, and My box says so (`Box.stillListed`, kept
+until the phone is paired again or the parent closes the note).
 
 **Replay.** The box accepts `ts` within ±300 s of its own clock and remembers every message-1 ephemeral key for 600 s, refusing a repeat.
 So a recorded "internet off" cannot be played again later.
